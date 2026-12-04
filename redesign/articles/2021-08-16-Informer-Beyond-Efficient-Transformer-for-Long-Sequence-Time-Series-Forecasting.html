@@ -100,7 +100,7 @@
     H --&gt; DEC[&quot;解码器通过交叉注意力读取&quot;]
 </code></pre>
 <h3 id="decoder">Decoder</h3>
-<p>结合历史上下文，一次预测全部未来值.解码器输入由两部分拼接而成：[ X_{\mathrm{dec}}=[X_{\mathrm{token}},,X_{\mathrm{zero}}] ]，其中，<span class="math inline">\(X_{\mathrm{token}}\)</span> 是预测区间之前的一段已知历史序列；<span class="math inline">\(X_{\mathrm{zero}}\)</span> 是与预测长度相同的零占位序列。未来数值未知，但未来的时间戳特征是已知的，也会加入输入。解码器依次进行：</p>
+<p>结合历史上下文，一次预测全部未来值.解码器输入由两部分拼接而成：<span class="math inline">\[X_{\mathrm{dec}}=[X_{\mathrm{token}},\,X_{\mathrm{zero}}]\]</span>，其中，<span class="math inline">\(X_{\mathrm{token}}\)</span> 是预测区间之前的一段已知历史序列；<span class="math inline">\(X_{\mathrm{zero}}\)</span> 是与预测长度相同的零占位序列。未来数值未知，但未来的时间戳特征是已知的，也会加入输入。解码器依次进行：</p>
 <ol>
 <li><strong>带因果掩码的自注意力</strong>，组织解码器输入中的上下文信息。</li>
 <li><strong>交叉注意力</strong>，以解码器表示为 Query，读取编码器输出的历史特征。</li>
@@ -112,7 +112,7 @@
 <ul>
 <li><strong>标准自注意力的时间复杂度</strong></li>
 </ul>
-<p>输入序列经过线性投影，得到 <span class="math inline">\(Q,K,V\)</span>。对第 <span class="math inline">\(i\)</span> 个 Query：[ s_{ij}=\frac{q_i k_j^\top}{\sqrt d}，p_{ij}=\frac{\exp(s_{ij})}{\sum_{\ell=1}^{L}\exp(s_{i\ell})} ]， [ o_i=\sum_{j=1}^{L}p_{ij}v_j ]。每个 Query 都要与全部 <span class="math inline">\(L\)</span> 个 Key 比较，共有 <span class="math inline">\(L^2\)</span> 个分数，因此时间和注意力矩阵空间开销都是 <span class="math inline">\(O(L^2)\)</span>。</p>
+<p>输入序列经过线性投影，得到 <span class="math inline">\(Q,K,V\)</span>。对第 <span class="math inline">\(i\)</span> 个 Query：<span class="math inline">\[s_{ij}=\frac{q_i k_j^\top}{\sqrt d}，p_{ij}=\frac{\exp(s_{ij})}{\sum_{\ell=1}^{L}\exp(s_{i\ell})}\]</span>， <span class="math inline">\[o_i=\sum_{j=1}^{L}p_{ij}v_j\]</span>。每个 Query 都要与全部 <span class="math inline">\(L\)</span> 个 Key 比较，共有 <span class="math inline">\(L^2\)</span> 个分数，因此时间和注意力矩阵空间开销都是 <span class="math inline">\(O(L^2)\)</span>。</p>
 <ul>
 <li><strong>并非每个 Query 都需要完整计算</strong></li>
 </ul>
@@ -187,7 +187,7 @@
 \[X_{j+1}=\operatorname{MaxPool}\left(\operatorname{ELU}\left(\operatorname{Conv1d}\left([X_j]_{\mathrm{AB}}\right)\right)\right)\]
 </div>
 <p>其中，<span class="math inline">\([X_j]_{\mathrm{AB}}\)</span> 是第 <span class="math inline">\(j\)</span> 个注意力模块的输出。这里 <span class="math inline">\(L\)</span> 是时间位置数，<span class="math inline">\(d\)</span> 是特征维度。压缩的是时间位置数量，特征维度通常保持不变。</p>
-<p>如果不蒸馏，三个注意力层都处理长度 <span class="math inline">\(L\)</span>，注意力相关开销约为：[ 3L\log L ]，加入蒸馏后，各层处理的长度近似为：[ L,\quad \frac L2,\quad \frac L4 ]。于是开销变为：[ L\log L +\frac L2\log\frac L2 +\frac L4\log\frac L4 ]。</p>
+<p>如果不蒸馏，三个注意力层都处理长度 <span class="math inline">\(L\)</span>，注意力相关开销约为：<span class="math inline">\[3L\log L\]</span>，加入蒸馏后，各层处理的长度近似为：<span class="math inline">\[L,\quad \frac L2,\quad \frac L4\]</span>。于是开销变为：<span class="math inline">\[L\log L +\frac L2\log\frac L2 +\frac L4\log\frac L4\]</span>。</p>
 <h2 id="结论">结论</h2>
 <p>在论文测试的长序列预测任务中，兼顾了预测精度、内存开销和推理速度，尤其在预测范围较长时优势更明显。 但它并非在所有数据集和预测长度上都最好。</p>
 <p>论文在电力变压器温度（ETT）、用电负荷（ECL）和天气等数据上，与 LSTM、DeepAR、ARIMA、Prophet、LogTrans、Reformer 等方法比较。以 <strong>ETTh1 单变量预测</strong>为例，MSE 越低越好：</p>

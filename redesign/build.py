@@ -184,29 +184,49 @@ def render_math(content, options):
     return delimiters[0] + escape(content) + delimiters[1]
 
 
-def parenthesized_math(state, silent):
-    """Preserve LaTeX inline delimiters before Markdown consumes escapes."""
+def _latex_span(state, silent, opener, closer, token_type, markup):
+    """Keep \\( \\) and \\[ \\] intact before Markdown treats the backslash as an escape."""
     start = state.pos
-    if not state.src.startswith(r"\(", start):
+    if not state.src.startswith(opener, start):
         return False
-    end = state.src.find(r"\)", start + 2)
+    end = state.src.find(closer, start + len(opener))
     while end != -1:
         backslashes = 0
         cursor = end - 1
-        while cursor >= start + 2 and state.src[cursor] == "\\":
+        while cursor >= start + len(opener) and state.src[cursor] == "\\":
             backslashes += 1
             cursor -= 1
         if backslashes % 2 == 0:
             break
-        end = state.src.find(r"\)", end + 2)
+        end = state.src.find(closer, end + len(closer))
     if end == -1 or end >= state.posMax:
         return False
     if not silent:
-        token = state.push("math_inline", "math", 0)
-        token.content = state.src[start + 2:end]
-        token.markup = r"\("
-    state.pos = end + 2
+        token = state.push(token_type, "math", 0)
+        token.content = state.src[start + len(opener):end]
+        token.markup = markup
+    state.pos = end + len(closer)
     return True
+
+
+def parenthesized_math(state, silent):
+    return _latex_span(state, silent, r"\(", r"\)", "math_inline", r"\(")
+
+
+def bracketed_math(state, silent):
+    return _latex_span(state, silent, r"\[", r"\]", "math_bracket", r"\[")
+
+
+def render_bracket_math(tokens, idx, options, env):
+    content = render_math(str(tokens[idx].content).strip(), {"display_mode": True})
+    return f'<span class="math inline">{content}</span>'
+
+
+def _check_math(renderer):
+    bracket = renderer.render(r"权重：\[ \alpha_i = \frac{1}{2} \]。")
+    assert '<span class="math inline">\\[\\alpha_i = \\frac{1}{2}\\]</span>' in bracket
+    inline = renderer.render(r"行内 \(x\) 与 $y$。")
+    assert inline.count('class="math inline"') == 2
 
 
 def names(value):
@@ -243,7 +263,10 @@ def main():
         .use(dollarmath_plugin, double_inline=True, renderer=render_math)
     )
     renderer.inline.ruler.before("escape", "parenthesized_math", parenthesized_math)
+    renderer.inline.ruler.before("escape", "bracketed_math", bracketed_math)
+    renderer.renderer.rules["math_bracket"] = render_bracket_math
     renderer.renderer.rules["fence"] = render_code
+    _check_math(renderer)
     renderer.renderer.rules["code_block"] = render_code
     template = Template((SITE / "post.template").read_text(encoding="utf-8"))
     OUTPUT.mkdir(exist_ok=True)
