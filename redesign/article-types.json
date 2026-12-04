@@ -27,7 +27,8 @@
     "numba加速python程序运行",
     "使用spark读取mysql数据库数据转化为dataframe",
     "用spark对时间数据进行分组求平均值",
-    "信息增益筛选变量和python实现"
+    "信息增益筛选变量和python实现",
+    "TimeFold在机位分配系统中的应用"
   ],
   "知识体系": [
     "必读的Agent相关研究",
