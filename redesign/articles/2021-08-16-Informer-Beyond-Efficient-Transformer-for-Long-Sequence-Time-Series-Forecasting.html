@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting · Miller Wu</title>
+  <link rel="stylesheet" href="../style.css?v=4bc2e8f6b4b3">
+  <link rel="stylesheet" href="../reader.css?v=d5e06d7df629">
+  <script src="../reader.js?v=85a6a9b7afa7" defer></script>
+  <script src="../header.js?v=293284986ded" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">MILLER WU <span>/ NOTES</span></a>
+    <nav aria-label="主导航"><a href=".././">HOME</a><a href="../categories.html">CATEGORIES</a><a href="../archives.html">ARCHIVES</a><a href="../topics.html">TOPICS</a><a href="../tags.html">TAGS</a><a href="../about.html">ABOUT</a><form class="nav-search" role="search" action=".././#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
+  </header>
+  <div class="reading-layout">
+    <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
+      <details class="sidebar-panel" open>
+        <summary>分类文章</summary>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>deep learning</h2><a href="2022-04-16-TimesNet.html">TimesNet</a><a href="2021-10-16-Autoformer%E5%9F%BA%E4%BA%8E%E5%BA%8F%E5%88%97%E5%88%86%E8%A7%A3%E7%BB%93%E6%9E%84Transformer%E5%92%8CAuto-Correlation%E7%9A%84%E9%95%BF%E5%BA%8F%E5%88%97%E9%A2%84%E6%B5%8B.html">Autoformer:基于序列分解结构Transformer和Auto-Correlation的长序列预测</a><a href="2021-08-16-Informer-Beyond-Efficient-Transformer-for-Long-Sequence-Time-Series-Forecasting.html" aria-current="page">Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting</a><a href="2021-04-16-%E5%9F%BA%E4%BA%8EDNN%E7%9A%84%E5%A4%9A%E7%BB%B4%E6%97%B6%E9%97%B4%E5%BC%82%E5%B8%B8%E6%A3%80%E6%B5%8B.html">基于DNN的多维时间异常检测</a><a href="2020-09-27-Convolutional-Pose-Machines%E8%AE%BA%E6%96%87%E8%AE%B0%E5%BD%95.html">Convolutional Pose Machines论文记录</a><a href="2018-11-06-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-GAN%E7%BD%91%E7%BB%9C%E8%AF%A6%E8%A7%A3%E5%8F%8ATensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-GAN网络详解及TensorFlow实现</a><a href="2018-07-03-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-%E8%AF%A6%E8%A7%A3CNN%E7%BD%91%E7%BB%9C%E5%92%8CTensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-详解CNN网络和TensorFlow实现</a><a href="2018-06-21-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-%E8%AF%A6%E8%A7%A3LSTM%E7%BD%91%E7%BB%9C%E5%92%8CTensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-详解LSTM网络和TensorFlow实现</a><a href="2018-05-01-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-%E8%AF%A6%E8%A7%A3RNN%E7%BD%91%E7%BB%9C%E5%8F%8ATensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-详解RNN网络及TensorFlow实现</a></section></nav>
+      </details>
+    </aside>
+    <main class="reader">
+    <div class="article-topbar">
+      <a class="jump" href="../#writing">← 文章索引</a>
+      <div class="markdown-actions" aria-label="Markdown 操作">
+        <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
+        <a id="download-markdown" href="../assets/markdown/2021-08-16-Informer-Beyond-Efficient-Transformer-for-Long-Sequence-Time-Series-Forecasting.md" download="2021-08-16-Informer-Beyond-Efficient-Transformer-for-Long-Sequence-Time-Series-Forecasting.md">下载 Markdown ↓</a>
+      </div>
+    </div>
+    <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
+    <p id="status" role="status" hidden></p>
+    <article>
+      <header>
+        <p class="count"><time datetime="2021-08-16">2021-08-16</time></p>
+        <h1>Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting</h1>
+      </header>
+      <div class="prose" id="body"><p>长序列时间序列预测( long sequence time-series forecasting，LSTF )对模型的预测能力提出了很高的要求，即能够高效地捕获输出和输入之间精确的长程依赖耦合。在Informer之前，已经有很多工作将Transformer应用到时间序列任务了，作者认为应用Transformer结构，有几个问题需要解决：( i ) self-attention的时间和空间复杂度都是  ，这里 <span class="math inline">\(L\)</span>表示序列长度；( ii )encoder-decoder结构在解码时step-by-step，预测序列越长，预测时间也就越长。针对上面两个问题，Informer在Transformer基础上提出了三点改进：</p>
+<ol>
+<li><strong>自注意力计算量太大</strong>。标准自注意力需要计算序列中各位置之间的关系，序列长度为 <span class="math inline">\(L\)</span> 时，时间和空间复杂度都是 <span class="math inline">\(O(L^2)\)</span>，序列越长，开销越大。提出了<strong>ProbSparse Self Attention</strong>，筛选出重要的 Query 进行完整注意力计算，将复杂度降到 <span class="math inline">\(O(L\log L)\)</span>。</li>
+<li><strong>多层堆叠导致显存瓶颈，难以处理很长的输入</strong>。标准 Transformer 堆叠 <span class="math inline">\(J\)</span> 层时，注意力相关的总内存开销达到 <span class="math inline">\(O(JL^2)\)</span>，限制了可输入的历史序列长度。
+<strong>解决方法：自注意力蒸馏（Self-attention Distilling）</strong>，通过卷积和池化，在层与层之间将序列长度减半，提取主要特征、减少冗余，从而降低内存开销。这里的“蒸馏”指特征压缩。</li>
+<li>**逐步解码使长序列预测速度很慢。**传统自回归解码需要预测一个时间点，再预测下一个；预测范围越长，推理越慢，还会累积前面预测的误差。<strong>解决方法—生成式解码器（Generative-style Decoder）</strong>，一次前向计算直接输出整个未来序列，提高长序列预测速度，并避免逐步反馈预测值造成的误差累积。</li>
+</ol>
+<h2 id="informer结构">Informer结构</h2>
+<p>Informer采用了encoder-decoder的架构（如下图所示），Encoder从历史序列中提取长期依赖，Decoder利用未来特征，一次性预测未来多个时间点。</p>
+<img src="../assets/img/posts/Informer-Beyond-Efficient-Transformer/struct.png" alt="Informer 的 encoder-decoder 结构" style="zoom:50%;" />
+<h3 id="输入表示">输入表示</h3>
+<p>让模型同时知道“特征变量”和“时间”，每个时间点的输入由三类信息组成：（i）特征变量Embedding，把原始观测值映射到模型的特征空间。（ii）位置编码，表示该时间点在序列中的位置。（iii）时间特征Embedding，表示小时、星期、月份等时间信息，帮助模型识别周期规律。Encoder和Decoder都使用这种输入表示。</p>
+<h3 id="encoder">Encoder</h3>
+<p>Encoder的目的是提取长期依赖，并逐层压缩序列。Encoder的核心是交替使用注意力模块和蒸馏操作：</p>
+<ol>
+<li>ProbSparse 自注意力：筛选重要的 Query，捕捉历史序列中的长期依赖，降低长序列的计算开销。注意力模块中还包含前馈网络、残差连接和层归一化。</li>
+<li>自注意力蒸馏：通过 <code>一维卷积 → ELU 激活 → 最大池化</code> 压缩特征，使时间维度约减半。例如，序列长度可以从 <span class="math inline">\(L\)</span> 变成 <span class="math inline">\(L/2\)</span>，再变成 <span class="math inline">\(L/4\)</span>。</li>
+</ol>
+<p>可以设置多个编码器分支：主分支处理完整历史序列，其他分支处理较短的历史片段，并使用较少的层。各分支输出在时间维度上拼接，作为解码器读取的历史特征:</p>
+<pre><code class="language-mermaid">flowchart TB
+    X[&quot;历史输入：96 个时间点&quot;]
+
+    subgraph A[&quot;主分支：完整历史&quot;]
+        direction TB
+        A0[&quot;96 点 × d&quot;]
+        A1[&quot;ProbSparse 注意力层&quot;]
+        A2[&quot;蒸馏：96 → 48&quot;]
+        A3[&quot;ProbSparse 注意力层&quot;]
+        A4[&quot;蒸馏：48 → 24&quot;]
+        A5[&quot;ProbSparse 注意力层&quot;]
+        A6[&quot;特征 A：24 × d&quot;]
+        A0 --&gt; A1 --&gt; A2 --&gt; A3 --&gt; A4 --&gt; A5 --&gt; A6
+    end
+
+    subgraph B[&quot;第二分支：一半长度片段&quot;]
+        direction TB
+        B0[&quot;48 点 × d&quot;]
+        B1[&quot;ProbSparse 注意力层&quot;]
+        B2[&quot;蒸馏：48 → 24&quot;]
+        B3[&quot;ProbSparse 注意力层&quot;]
+        B4[&quot;特征 B：24 × d&quot;]
+        B0 --&gt; B1 --&gt; B2 --&gt; B3 --&gt; B4
+    end
+
+    subgraph C[&quot;第三分支：四分之一长度片段&quot;]
+        direction TB
+        C0[&quot;24 点 × d&quot;]
+        C1[&quot;ProbSparse 注意力层&quot;]
+        C2[&quot;特征 C：24 × d&quot;]
+        C0 --&gt; C1 --&gt; C2
+    end
+
+    X --&gt; A0
+    X --&gt; B0
+    X --&gt; C0
+
+    A6 --&gt; CAT[&quot;沿时间维度拼接&quot;]
+    B4 --&gt; CAT
+    C2 --&gt; CAT
+
+    CAT --&gt; H[&quot;编码器输出：72 × d&quot;]
+    H --&gt; DEC[&quot;解码器通过交叉注意力读取&quot;]
+</code></pre>
+<h3 id="decoder">Decoder</h3>
+<p>结合历史上下文，一次预测全部未来值.解码器输入由两部分拼接而成：[ X_{\mathrm{dec}}=[X_{\mathrm{token}},,X_{\mathrm{zero}}] ]，其中，<span class="math inline">\(X_{\mathrm{token}}\)</span> 是预测区间之前的一段已知历史序列；<span class="math inline">\(X_{\mathrm{zero}}\)</span> 是与预测长度相同的零占位序列。未来数值未知，但未来的时间戳特征是已知的，也会加入输入。解码器依次进行：</p>
+<ol>
+<li><strong>带因果掩码的自注意力</strong>，组织解码器输入中的上下文信息。</li>
+<li><strong>交叉注意力</strong>，以解码器表示为 Query，读取编码器输出的历史特征。</li>
+<li><strong>前馈网络与最终线性投影</strong>：生成各个未来时间点的预测值。</li>
+</ol>
+<p>虽然使用了因果掩码，Informer 推理时仍然是<strong>一次前向计算输出整个预测区间</strong>，无需把上一步的预测值逐步送回模型。</p>
+<h2 id="probsparse-self-attention">ProbSparse Self-attention</h2>
+<p>ProbSparse自注意力的核心是先找出少数“值得精细计算”的 Query，让它们与所有 Key 计算注意力；其余 Query 使用简单的上下文近似。</p>
+<ul>
+<li><strong>标准自注意力的时间复杂度</strong></li>
+</ul>
+<p>输入序列经过线性投影，得到 <span class="math inline">\(Q,K,V\)</span>。对第 <span class="math inline">\(i\)</span> 个 Query：[ s_{ij}=\frac{q_i k_j^\top}{\sqrt d}，p_{ij}=\frac{\exp(s_{ij})}{\sum_{\ell=1}^{L}\exp(s_{i\ell})} ]， [ o_i=\sum_{j=1}^{L}p_{ij}v_j ]。每个 Query 都要与全部 <span class="math inline">\(L\)</span> 个 Key 比较，共有 <span class="math inline">\(L^2\)</span> 个分数，因此时间和注意力矩阵空间开销都是 <span class="math inline">\(O(L^2)\)</span>。</p>
+<ul>
+<li><strong>并非每个 Query 都需要完整计算</strong></li>
+</ul>
+<p>通过对注意力值分布分析，注意力分布具有长尾特征。可以把 Query 的注意力分布直观地分为两种：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Query 的注意力分布</th>
+<th style="text-align:center">例子：对四个 Key 的权重</th>
+<th style="text-align:center">输出特点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">接近均匀</td>
+<td style="text-align:center"><span class="math inline">\([0.25,0.25,0.25,0.25]\)</span></td>
+<td style="text-align:center">接近所有 Value 的平均值</td>
+</tr>
+<tr>
+<td style="text-align:center">明显集中</td>
+<td style="text-align:center"><span class="math inline">\([0.85,0.05,0.05,0.05]\)</span></td>
+<td style="text-align:center">有选择地提取特定 Value</td>
+</tr>
+</tbody>
+</table>
+<p>第一种即使完整计算，得到的也接近一个通用平均表示；第二种则体现了更强的选择性。所以 Informer 优先为<strong>注意力分布明显偏离均匀分布的 Query</strong>进行完整计算。这里的“重要”特指这一筛选标准，不是直接衡量某个时间点对预测结果的贡献。</p>
+<ul>
+<li><strong>如何衡量一个 Query 是否重要</strong></li>
+</ul>
+<p>论文使用均匀分布与该 Query 注意力分布之间的 KL 散度：
+<div class="math inline">\[D_{\mathrm{KL}}(U\|p_i) = \log\sum_{j=1}^{L}e^{s_{ij}} -\frac{1}{L}\sum_{j=1}^{L}s_{ij} -\log L\]</div>
+由于 <span class="math inline">\(-\log L\)</span> 对所有 Query 都一样，排序时可以忽略，于是得到：
+<div class="math inline">\[M(q_i,K)= \underbrace{\log\sum_{j=1}^{L}e^{s_{ij}}}_{\text{对高分数敏感}} - \underbrace{\frac{1}{L}\sum_{j=1}^{L}s_{ij}}_{\text{平均分数}}\]</div></p>
+<p>**<span class="math inline">\(M\)</span> 越大，说明该 Query 的注意力分布越偏离均匀分布，越值得保留。**注意方向是 <span class="math inline">\(D_{\mathrm{KL}}(U\|p_i)\)</span>，即均匀分布在前。</p>
+<ul>
+<li><strong>计算M的遍历过程</strong></li>
+</ul>
+<p>如果对每个 Query 都精确计算 <span class="math inline">\(M\)</span>，依然需要 <span class="math inline">\(L^2\)</span> 次比较，省不了计算。Informer 分两步解决：</p>
+<ol>
+<li>用更简单的 <strong>max–mean 指标</strong>近似：</li>
+</ol>
+<div class="math block">
+\[\bar M(q_i,K) = \max_j s_{ij} -\frac{1}{L}\sum_{j=1}^{L}s_{ij}\]
+</div>
+<p>它衡量的是**这个 Query 是否存在明显高于平均水平的匹配分数。**然后，<strong>每个 Query 只随机抽样约 <span class="math inline">\(O(\log L)\)</span> 个 Key 来估计指标</strong>，避免完整计算所有配对。根据估计结果，选出：
+<div class="math inline">\[u=c\ln L\]</div>
+<span class="math inline">\(u\)</span>个分数最高的 Query，其中 <span class="math inline">\(c\)</span> 是控制采样规模的常数因子。这是一种近似筛选，不能保证每次都找出精确指标下的同一组 Query。</p>
+<h2 id="自注意力蒸馏self-attention-distilling">自注意力蒸馏(Self-Attention Distilling)</h2>
+<p>Self-Attention Distilling（自注意力蒸馏）的作用，是在编码器的注意力层之间压缩时间维度，让后续层用更短的序列继续提取长期依赖。它与 ProbSparse 的分工是：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">模块</th>
+<th style="text-align:center">减少的开销</th>
+<th style="text-align:center">是否缩短序列</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">ProbSparse</td>
+<td style="text-align:center">减少需要完整计算注意力的 Query</td>
+<td style="text-align:center">否</td>
+</tr>
+<tr>
+<td style="text-align:center">Distilling</td>
+<td style="text-align:center">压缩传给下一层的特征序列</td>
+<td style="text-align:center">是</td>
+</tr>
+</tbody>
+</table>
+<div class="math block">
+\[X_{j+1}=\operatorname{MaxPool}\left(\operatorname{ELU}\left(\operatorname{Conv1d}\left([X_j]_{\mathrm{AB}}\right)\right)\right)\]
+</div>
+<p>其中，<span class="math inline">\([X_j]_{\mathrm{AB}}\)</span> 是第 <span class="math inline">\(j\)</span> 个注意力模块的输出。这里 <span class="math inline">\(L\)</span> 是时间位置数，<span class="math inline">\(d\)</span> 是特征维度。压缩的是时间位置数量，特征维度通常保持不变。</p>
+<p>如果不蒸馏，三个注意力层都处理长度 <span class="math inline">\(L\)</span>，注意力相关开销约为：[ 3L\log L ]，加入蒸馏后，各层处理的长度近似为：[ L,\quad \frac L2,\quad \frac L4 ]。于是开销变为：[ L\log L +\frac L2\log\frac L2 +\frac L4\log\frac L4 ]。</p>
+<h2 id="结论">结论</h2>
+<p>在论文测试的长序列预测任务中，兼顾了预测精度、内存开销和推理速度，尤其在预测范围较长时优势更明显。 但它并非在所有数据集和预测长度上都最好。</p>
+<p>论文在电力变压器温度（ETT）、用电负荷（ECL）和天气等数据上，与 LSTM、DeepAR、ARIMA、Prophet、LogTrans、Reformer 等方法比较。以 <strong>ETTh1 单变量预测</strong>为例，MSE 越低越好：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">预测未来长度</th>
+<th style="text-align:center">Informer</th>
+<th style="text-align:center">LSTM（带注意力）</th>
+<th style="text-align:center">LogTrans</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">168 小时（7 天）</td>
+<td style="text-align:center">0.183</td>
+<td style="text-align:center">0.236</td>
+<td style="text-align:center">0.207</td>
+</tr>
+<tr>
+<td style="text-align:center">336 小时（14 天）</td>
+<td style="text-align:center">0.222</td>
+<td style="text-align:center">0.590</td>
+<td style="text-align:center">0.230</td>
+</tr>
+<tr>
+<td style="text-align:center">720 小时（30 天）</td>
+<td style="text-align:center">0.269</td>
+<td style="text-align:center">0.683</td>
+<td style="text-align:center">0.273</td>
+</tr>
+</tbody>
+</table>
+<p>可以看到，预测范围变长时，Informer 的误差增长相对缓慢。不过，与较强的 Transformer 对手 LogTrans 相比，部分场景的精度提升较小。</p>
+<h2 id="存在的问题">存在的问题</h2>
+<ol>
+<li>现在采用ProbSparse 筛选的“重要性”，但是这个不一定与预测的重要性等同。注意力集中也有可能是噪声。而且对于一个未来的预测，可能要平均整合许多历史位置。</li>
+<li>该模型更加注重的是单个特征之间的时间依赖，并没有对特征之间交叉影响进行重点学习。</li>
+<li>模型在时间维度上并没有对周期进行明显建模，比如不同时间分辨率的周期：天、周、月等。而且并没有按照传统的方式对时间序列按照趋势、周期、残差的方式进行建模。</li>
+</ol>
+<h2 id="参考">参考</h2>
+<p>[1] Haoyi Zhou, Shanghang Zhang, Jieqi Peng, Shuai Zhang, “,<a href="https://arxiv.org/abs/2012.07436">Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting</a>,” arXiv:2012.07436, <em>Dec. 2020.</em>
+[2] GitHub 代码: <a href="https://github.com/zhouhaoyi/Informer2020">zhouhaoyi/Informer2020</a></p>
+</div>
+    </article>
+  </main>
+    <aside class="reading-sidebar toc-sidebar" aria-label="文章目录">
+      <details id="outline" class="sidebar-panel" open hidden><summary>文章目录</summary><nav aria-label="文章目录"></nav></details>
+    </aside>
+  </div>
+</body>
+</html>

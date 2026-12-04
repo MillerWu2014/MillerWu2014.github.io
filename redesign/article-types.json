@@ -7,7 +7,9 @@
     "AI Agent（智能体）技术白皮书（Google，2024）",
     "boosting系列之NGBoost算法详解",
     "boosting系列之CatBoost算法详解",
-    "boosting系列之LightGBM算法详解"
+    "boosting系列之LightGBM算法详解",
+    "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting",
+    "TimesNet"
   ],
   "技术笔记": [],
   "工程实践": [

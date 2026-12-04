@@ -326,6 +326,23 @@ window.BLOG_POSTS = [
     "url": "articles/2023-09-01-3-PPO%E5%9C%A8LLM%E5%90%8E%E8%AE%AD%E7%BB%83%E4%B8%AD%E7%9A%84%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97_%E4%BF%AE%E8%AE%A2%E7%89%88.html"
   },
   {
+    "title": "TimesNet",
+    "type": "论文阅读",
+    "series": "",
+    "description": "在时间序列预测中，真正有分析价值的通常是一段数据如何变化，而这些变化又受到多个周期共同影响。直接沿一维时间轴建模，未必容易把这些关系学清楚。因此，更应该关注数据变化模式。",
+    "date": "2022-04-16",
+    "categories": [
+      "deep learning"
+    ],
+    "tags": [
+      "TimesNet",
+      "MTSF",
+      "Forecasting",
+      "CNN"
+    ],
+    "url": "articles/2022-04-16-TimesNet.html"
+  },
+  {
     "title": "Autoformer:基于序列分解结构Transformer和Auto-Correlation的长序列预测",
     "type": "论文阅读",
     "series": "",
@@ -341,6 +358,23 @@ window.BLOG_POSTS = [
       "Forecasting"
     ],
     "url": "articles/2021-10-16-Autoformer%E5%9F%BA%E4%BA%8E%E5%BA%8F%E5%88%97%E5%88%86%E8%A7%A3%E7%BB%93%E6%9E%84Transformer%E5%92%8CAuto-Correlation%E7%9A%84%E9%95%BF%E5%BA%8F%E5%88%97%E9%A2%84%E6%B5%8B.html"
+  },
+  {
+    "title": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting",
+    "type": "论文阅读",
+    "series": "",
+    "description": "长序列时间序列预测( long sequence time-series forecasting，LSTF )对模型的预测能力提出了很高的要求，即能够高效地捕获输出和输入之间精确的长程依赖耦合。在Informer之前，已经有很多工作将Transformer应用到时间序列任务了，作…",
+    "date": "2021-08-16",
+    "categories": [
+      "deep learning"
+    ],
+    "tags": [
+      "Transformer",
+      "MTSF",
+      "Forecasting",
+      "Informer"
+    ],
+    "url": "articles/2021-08-16-Informer-Beyond-Efficient-Transformer-for-Long-Sequence-Time-Series-Forecasting.html"
   },
   {
     "title": "基于DNN的多维时间异常检测",

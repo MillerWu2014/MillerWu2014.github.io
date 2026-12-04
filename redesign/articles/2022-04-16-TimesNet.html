@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TimesNet · Miller Wu</title>
+  <link rel="stylesheet" href="../style.css?v=4bc2e8f6b4b3">
+  <link rel="stylesheet" href="../reader.css?v=d5e06d7df629">
+  <script src="../reader.js?v=85a6a9b7afa7" defer></script>
+  <script src="../header.js?v=293284986ded" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">MILLER WU <span>/ NOTES</span></a>
+    <nav aria-label="主导航"><a href=".././">HOME</a><a href="../categories.html">CATEGORIES</a><a href="../archives.html">ARCHIVES</a><a href="../topics.html">TOPICS</a><a href="../tags.html">TAGS</a><a href="../about.html">ABOUT</a><form class="nav-search" role="search" action=".././#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
+  </header>
+  <div class="reading-layout">
+    <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
+      <details class="sidebar-panel" open>
+        <summary>分类文章</summary>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>deep learning</h2><a href="2022-04-16-TimesNet.html" aria-current="page">TimesNet</a><a href="2021-10-16-Autoformer%E5%9F%BA%E4%BA%8E%E5%BA%8F%E5%88%97%E5%88%86%E8%A7%A3%E7%BB%93%E6%9E%84Transformer%E5%92%8CAuto-Correlation%E7%9A%84%E9%95%BF%E5%BA%8F%E5%88%97%E9%A2%84%E6%B5%8B.html">Autoformer:基于序列分解结构Transformer和Auto-Correlation的长序列预测</a><a href="2021-08-16-Informer-Beyond-Efficient-Transformer-for-Long-Sequence-Time-Series-Forecasting.html">Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting</a><a href="2021-04-16-%E5%9F%BA%E4%BA%8EDNN%E7%9A%84%E5%A4%9A%E7%BB%B4%E6%97%B6%E9%97%B4%E5%BC%82%E5%B8%B8%E6%A3%80%E6%B5%8B.html">基于DNN的多维时间异常检测</a><a href="2020-09-27-Convolutional-Pose-Machines%E8%AE%BA%E6%96%87%E8%AE%B0%E5%BD%95.html">Convolutional Pose Machines论文记录</a><a href="2018-11-06-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-GAN%E7%BD%91%E7%BB%9C%E8%AF%A6%E8%A7%A3%E5%8F%8ATensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-GAN网络详解及TensorFlow实现</a><a href="2018-07-03-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-%E8%AF%A6%E8%A7%A3CNN%E7%BD%91%E7%BB%9C%E5%92%8CTensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-详解CNN网络和TensorFlow实现</a><a href="2018-06-21-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-%E8%AF%A6%E8%A7%A3LSTM%E7%BD%91%E7%BB%9C%E5%92%8CTensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-详解LSTM网络和TensorFlow实现</a><a href="2018-05-01-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0-%E8%AF%A6%E8%A7%A3RNN%E7%BD%91%E7%BB%9C%E5%8F%8ATensorFlow%E5%AE%9E%E7%8E%B0.html">深度学习-详解RNN网络及TensorFlow实现</a></section></nav>
+      </details>
+    </aside>
+    <main class="reader">
+    <div class="article-topbar">
+      <a class="jump" href="../#writing">← 文章索引</a>
+      <div class="markdown-actions" aria-label="Markdown 操作">
+        <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
+        <a id="download-markdown" href="../assets/markdown/2022-04-16-TimesNet.md" download="2022-04-16-TimesNet.md">下载 Markdown ↓</a>
+      </div>
+    </div>
+    <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
+    <p id="status" role="status" hidden></p>
+    <article>
+      <header>
+        <p class="count"><time datetime="2022-04-16">2022-04-16</time></p>
+        <h1>TimesNet</h1>
+      </header>
+      <div class="prose" id="body"><h2 id="1问题提出">1.问题提出</h2>
+<p>在时间序列预测中，真正有分析价值的通常是<strong>一段数据如何变化</strong>，而这些变化又受到多个周期共同影响。直接沿一维时间轴建模，未必容易把这些关系学清楚。因此，更应该关注数据变化模式。</p>
+<ol>
+<li>单点时间信息有限，变化模式很重。比如，当前用电负荷是 100很难单独解释，如果之前一直是 60，可能意味着负荷突然上升；如果每天这个时刻都是 100左右波动，可能只是正常的日周期。</li>
+<li>模式的变化是多种时间规律的叠加。比如用电负荷可能同时受到一天内作息、一周内工作安排，以及更长期季节变化的影响，是不同周期和不同行为下的综合影响。那么这些周期关系交织在同一条序列中，能不能先把它们组织清楚，再交给模型学习？</li>
+<li>之前的一些方法(如Informer, Autoformer)缺少多种周期关系的结构表达，（i）RNN依靠逐步状态传递，长距离关系较难学习，计算也受顺序执行限制；（ii）一维卷积局部卷积首先看到相邻时间点，远隔一个周期的位置需要更大感受野；（iii）可以连接远距离位置，但仍需从复杂、混合的变化中识别可靠依赖。</li>
+<li>周期可以提供一个数据重排后的易学习结构。比如一个长度为24的周期，在数据折叠后，<strong>重排没有增加信息，却改变了哪些信息彼此相邻。</strong> 对依赖局部邻域的卷积而言，这会直接改变模型容易学习到的关系。</li>
+</ol>
+<blockquote>
+<p>注意：不是一维模型无法表达周期关系，而是显式组织周期关系能让学习更容易</p>
+</blockquote>
+<h2 id="2模型构建">2.模型构建</h2>
+<p>TimesNet先通过 FFT 找出时间序列中的多个主要周期，再分别按照这些周期，将一维序列“折叠”为二维结构，使<strong>周期内相邻时间点的变化</strong>和<strong>不同周期相同位置的变化</strong>沿两个方向显式呈现；随后利用多尺度二维卷积共同提取这两类特征，再还原为一维并按各周期的重要性加权融合，通过堆叠这样的 TimesBlock，为预测、填补、分类和异常检测提供通用的时间特征表示。</p>
+<h3 id="21-timesnet整体结构">2.1 TimesNet整体结构</h3>
+<p>TimesNet通过对时间序列的嵌入学习，到任务适配，叠加多个TimesBlock，最终实现不同类型下游任务的输出。整体结构如下图所示：</p>
+<p><img src="../assets/img/posts/TimesNet/TimesNet.png" alt="TimesNet 整体结构" /></p>
+<h3 id="22-一维变量到二维的转换">2.2 一维变量到二维的转换</h3>
+<p>时间序列中通常同时存在两类变化：</p>
+<ul>
+<li>周期内变化（intraperiod variation）：一个周期内部相邻时间点的变化，例如一天内用电负荷的升降。</li>
+<li>周期间变化（interperiod variation）：不同周期相同位置之间的变化，例如连续几天上午 9 点的负荷变化。</li>
+</ul>
+<p>在一维序列中，相邻小时天然相邻，而相邻两天的同一时刻却相隔 24 个位置。模型需要从不同的时间跨度中识别这两种关系。TimesNet 通过按周期重排数据，使它们分别沿二维结构的两个方向展开。</p>
+<p>设输入为：
+<div class="math inline">\[X_{\mathrm{1D}}\in\mathbb{R}^{T\times C}\]</div></p>
+<p>其中，<span class="math inline">\(T\)</span> 为序列长度，<span class="math inline">\(C\)</span> 为变量数。TimesNet 沿时间维度进行快速傅里叶变换（FFT），计算各频率的幅值，再对变量维度取平均：
+<div class="math inline">\[A=\operatorname{Avg}_{C} \left( \left|\operatorname{FFT}_{t}(X_{\mathrm{1D}})\right| \right)\]</div></p>
+<p><span class="math inline">\(A_f\)</span> 表示第 <span class="math inline">\(f\)</span> 个频率分量的强度。模型从非零的有效频率中，选择幅值最大的 <span class="math inline">\(k\)</span> 个频率索引：
+<div class="math inline">\[\{f_1,\ldots,f_k\} = \operatorname{TopK}_{f\in\{1,\ldots,\lfloor T/2\rfloor\}}(A)\]</div></p>
+<p>这里的 <span class="math inline">\(f_i\)</span> 是离散频率索引，可以近似理解为该分量在长度为 <span class="math inline">\(T\)</span> 的窗口中振荡的次数。因此，对应周期长度估计为：[ p_i=\left\lceil\frac{T}{f_i}\right\rceil. ]</p>
+<p>例如，长度为 168 的小时序列，如果主要频率索引为 7，对应周期就是：[ p=\frac{168}{7}=24, ]即日周期。</p>
+<p>选择多个频率，是为了保留不同周期下的观察视角。这些频谱峰值可能对应不同周期，也可能包含某个基础周期的谐波，不能直接将它们全部解释为独立的业务周期。</p>
+<h4 id="221-按周期补齐并重排">2.2.1 按周期补齐并重排</h4>
+<p>对于每个周期 <span class="math inline">\(p_i\)</span>，TimesNet 将同一份输入组织成一个二维张量。按照论文的定义，先将序列尾部补零，使长度达到 <span class="math inline">\(p_i f_i\)</span>，再重排为：
+<div class="math inline">\[X_{\mathrm{2D}}^{(i)} = \operatorname{Reshape}_{p_i,f_i} \left( \operatorname{Padding}(X_{\mathrm{1D}}) \right) \in\mathbb{R}^{p_i\times f_i\times C}\]</div>
+其中，两个时间轴分别表示：</p>
+<ul>
+<li><span class="math inline">\(p_i\)</span>：一个周期内部的位置；</li>
+<li><span class="math inline">\(f_i\)</span>：周期片段的序号。</li>
+</ul>
+<p>按照论文的排列方式，<strong>每一列是一段周期内的连续数据，每一行是不同周期中相同位置的数据</strong>。忽略变量维度后，其索引关系可以写为：
+<div class="math inline">\[X_{\mathrm{2D}}^{(i)}[r,c] = X_{\mathrm{pad}}[c\,p_i+r]\]</div></p>
+<p>这里采用从 0 开始的索引。例如，将三天、共 72 个小时的数据按日周期重排：
+<div class="math inline">\[\begin{bmatrix} x_1 &amp; x_{25} &amp; x_{49}\\ x_2 &amp; x_{26} &amp; x_{50}\\ \vdots &amp; \vdots &amp; \vdots\\ x_{24} &amp; x_{48} &amp; x_{72} \end{bmatrix}\]</div>
+沿着一列移动，可以观察一天内部的变化；沿着一行移动，可以比较不同天相同时刻的变化。多变量序列中的所有变量都执行相同的时间重排，变量维度作为第三个维度保留。<strong>这里的二维是时间结构的二维化，并不是把“时间×变量”的矩阵直接当作图像。</strong></p>
+<h4 id="222-为二维卷积建立两种局部关系">2.2.2 为二维卷积建立两种局部关系</h4>
+<p>这一转换的价值在于，它改变了时间点之间的邻接关系。在原始一维序列中，<span class="math inline">\(x_t\)</span> 与 <span class="math inline">\(x_{t+p_i}\)</span> 相隔一个周期；重排后，它们位于同一行的相邻列中。因此，一个二维卷积核可以同时覆盖相邻时间位置和相邻周期，在一个局部窗口内联合提取周期内、周期间的变化。对于多个候选周期，TimesNet 会得到多个二维视图：
+<div class="math inline">\[\left\{ X_{\mathrm{2D}}^{(1)},\ldots, X_{\mathrm{2D}}^{(k)} \right\}\]</div>
+这些视图来自同一份序列，只是重排方式不同。它们并不是通过频域滤波分离出的不同周期成分；FFT 在这里主要用于确定重排尺度。后续 TimesBlock 再利用二维网络提取各视图的特征，并进行融合。</p>
+<p>因此，这一步本质上是一种<strong>基于周期的数据组织方式</strong>：它没有增加新的观测信息，而是让周期内与周期间的关系更容易被局部二维算子利用。其有效性依赖于周期估计是否能形成有意义的对齐；对于周期漂移或弱周期序列，重排后的关系未必同样清晰。</p>
+<h3 id="23-timesblock在二维空间学习时间变化">2.3 TimesBlock—在二维空间学习时间变化</h3>
+<p>TimesBlock 将几项操作连接起来：周期识别决定如何组织数据，二维卷积负责学习变化，多周期融合负责整合不同视角，残差连接则为原有特征提供直接传递路径。**TimesBlock 的任务，是从这些视图中提取周期内、周期间的变化，再将不同周期下的特征融合回一维表示。**TimesNet 采用残差方式堆叠 TimesBlock。设第 <span class="math inline">\(l\)</span> 层的输入为：
+<div class="math inline">\[H^{l-1}\in\mathbb{R}^{T\times d}\]</div></p>
+<p>则该层输出可以表示为：
+<div class="math inline">\[H^l=H^{l-1}+\mathcal{F}(H^{l-1})\]</div>
+其中，<span class="math inline">\(\mathcal{F}\)</span> 包含周期识别、二维特征提取和自适应融合三个步骤。</p>
+<h4 id="231-根据特征构造多个周期视图">2.3.1 根据特征构造多个周期视图</h4>
+<p>每个 TimesBlock 都会对当前输入特征进行 FFT 分析，得到主要频率、对应周期及其幅值：
+<div class="math inline">\[A,\{f_i\}_{i=1}^{k},\{p_i\}_{i=1}^{k} = \operatorname{Period}(H^{l-1})\]</div>
+随后，按照各个周期分别补齐、重排：
+<div class="math inline">\[Z_i = \operatorname{Reshape}_{p_i,f_i} \left( \operatorname{Padding}(H^{l-1}) \right) \in\mathbb{R}^{p_i\times f_i\times d}\]</div>
+这里需要注意：<strong>周期不是只在网络入口计算一次，而是每一层根据当前特征重新估计。</strong> 随着特征表示变化，不同层可以采用不同的周期视图。</p>
+<h4 id="232-使用共享的-inception-模块提取二维变化">2.3.2 使用共享的 Inception 模块提取二维变化</h4>
+<p>得到二维特征后，各分支使用同一个 Inception 模块进行处理：
+<div class="math inline">\[\widehat Z_i=\operatorname{Inception}(Z_i)\]</div>
+Inception 模块采用多种大小的二维卷积核，以提取不同范围的变化模式：</p>
+<ul>
+<li>较小卷积核关注局部时间变化和邻近周期之间的差异；</li>
+<li>较大卷积核覆盖更宽的周期内区间，以及更多相邻周期。</li>
+</ul>
+<p>由于重排后的两个轴分别对应“周期内位置”和“周期序号”，二维卷积可以在一次局部运算中联合处理两类变化。例如，卷积窗口既能比较一天内相邻几个小时，也能比较相邻几天相近时段的模式。</p>
+<p><strong>不同周期分支共享 Inception 参数。</strong> 因此，增加候选周期数量 <span class="math inline">\(k\)</span>，不会为每个周期新增一套卷积参数；但需要处理的分支变多，计算量和中间特征存储仍会增加。</p>
+<h4 id="233-将各分支还原为一维特征">2.3.3 将各分支还原为一维特征</h4>
+<p>二维特征提取完成后，模型执行逆向重排，并去掉此前补齐的位置：
+<div class="math inline">\[\widehat H_i = \operatorname{Trunc}_{T} \left( \operatorname{ReshapeBack}(\widehat Z_i) \right) \in\mathbb{R}^{T\times d}\]</div>
+这样，不同形状的二维视图，都恢复为相同形状的一维特征，便于后续融合。需要区分的是，<strong>还原的是时间排列，不是撤销卷积变换</strong>。还原后的 <span class="math inline">\(\widehat H_i\)</span> 已经包含该周期视角下学习到的特征，不再是原始输入的简单排列。</p>
+<h4 id="234-根据频谱幅值自适应融合">2.3.4 根据频谱幅值自适应融合</h4>
+<p>不同周期对当前输入的重要程度不同。TimesBlock 将所选频率的幅值经过 Softmax，得到融合权重：[ \alpha_i = \frac{\exp(A_{f_i})} {\sum_{j=1}^{k}\exp(A_{f_j})}. ]再对各分支的一维特征进行加权求和：
+<div class="math inline">\[\mathcal{F}(H^{l-1}) = \sum_{i=1}^{k}\alpha_i\widehat H_i\]</div>
+幅值更大的频率分量，对应分支获得更高权重。这里使用的是<strong>频谱强度驱动的分支权重</strong>，并不是对每一对时间点计算注意力，也不直接代表该周期对预测结果的因果贡献。最后加入残差连接：
+<div class="math inline">\[\boxed{ H^l = H^{l-1} + \sum_{i=1}^{k}\alpha_i \operatorname{Trunc}_{T} \left[ \operatorname{ReshapeBack} \left( \operatorname{Inception}(Z_i) \right) \right] }\]</div>
+整个 TimesBlock 保持输入、输出形状一致，因此可以连续堆叠。</p>
+<h2 id="3实际效果">3.实际效果</h2>
+<p>TimesNet 在表示能力和计算开销之间取得了较好的平衡，但并不比简单线性模型更快。这些时间也只适用于论文所用硬件、实现和任务配置。论文中<strong>实验最有说服力的是周期二维表示能够支撑多种任务，而不仅服务于预测。</strong> 至于“二维重排本身贡献了多少”，现有结果仍需结合骨干、参数共享和融合方式共同理解，不能把全部性能收益归因于单一操作。</p>
+<p><img src="../assets/img/posts/TimesNet/result.png" alt="TimesNet 实验结果" /></p>
+<h3 id="31-长序列预测">3.1 长序列预测</h3>
+<p>长期预测实验覆盖 ETT、电力、交通、天气、汇率和流感等数据。除 ILI 外，历史输入长度固定为 96，预测长度为 96、192、336、720。如下表为部分结果：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">数据集</th>
+<th style="text-align:center">TimesNet</th>
+<th style="text-align:center">DLinear</th>
+<th style="text-align:center">FEDformer</th>
+<th style="text-align:center">Informer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">ETTm1</td>
+<td style="text-align:center"><strong>0.400</strong></td>
+<td style="text-align:center">0.403</td>
+<td style="text-align:center">0.448</td>
+<td style="text-align:center">0.961</td>
+</tr>
+<tr>
+<td style="text-align:center">ETTm2</td>
+<td style="text-align:center"><strong>0.291</strong></td>
+<td style="text-align:center">0.350</td>
+<td style="text-align:center">0.305</td>
+<td style="text-align:center">1.410</td>
+</tr>
+<tr>
+<td style="text-align:center">ETTh1</td>
+<td style="text-align:center">0.458</td>
+<td style="text-align:center">0.456</td>
+<td style="text-align:center"><strong>0.440</strong></td>
+<td style="text-align:center">1.040</td>
+</tr>
+<tr>
+<td style="text-align:center">Electricity</td>
+<td style="text-align:center"><strong>0.192</strong></td>
+<td style="text-align:center">0.212</td>
+<td style="text-align:center">0.214</td>
+<td style="text-align:center">0.311</td>
+</tr>
+<tr>
+<td style="text-align:center">Weather</td>
+<td style="text-align:center"><strong>0.259</strong></td>
+<td style="text-align:center">0.265</td>
+<td style="text-align:center">0.309</td>
+<td style="text-align:center">0.634</td>
+</tr>
+<tr>
+<td style="text-align:center">Exchange</td>
+<td style="text-align:center">0.416</td>
+<td style="text-align:center"><strong>0.354</strong></td>
+<td style="text-align:center">0.519</td>
+<td style="text-align:center">1.550</td>
+</tr>
+</tbody>
+</table>
+<p>TimesNet 相对 Informer 有明显改善，但与 DLinear、FEDformer 等更强基线相比，优势没有那么一致。例如，ETTm1 上它与 DLinear 非常接近，ETTh1 和 Exchange 上则未取得最低 MSE。</p>
+<p>因此，更准确的结论是：<strong>周期二维建模是一种有效的长期预测方法，但不能由这些结果推断它适合所有序列。</strong> Exchange 上的落后值得进一步分析，不过单凭这张表，还不能证明原因就是周期性较弱。</p>
+<h3 id="32-缺失值填补">3.2 缺失值填补</h3>
+<p>对长度为 96 的序列随机遮蔽 12.5%、25%、37.5%、50% 的时间点，再重建缺失值。在六个数据集上，TimesNet 的平均 MSE 和 MAE 均为表中最优。例如，在 ETTm1 上：</p>
+<ul>
+<li>TimesNet 的平均 MSE 为 <strong>0.027</strong>；</li>
+<li>Non-stationary Transformer 为 <strong>0.036</strong>；</li>
+<li>Informer 为 <strong>0.071</strong>。</li>
+</ul>
+<p>这说明其结构能够从不完整观测中提取有效模式。不过，实验采用的是<strong>随机缺失</strong>，尚不能直接代表长时间连续缺失、设备停机等情况。</p>
+<h3 id="33-分类与异常检测">3.3 分类与异常检测</h3>
+<p>在 10 个 UEA 多变量分类数据集上，TimesNet 的平均准确率为 <strong>73.6%</strong>，高于 Flowformer 的 73.0% 和 Rocket 的 72.5%。这支持它学习序列级特征的能力，但平均领先幅度有限，也不表示每个数据集都获胜。异常检测采用重建误差作为统一判据。在五个数据集上：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">模型</th>
+<th style="text-align:center">平均 F1（%）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">TimesNet－ResNeXt</td>
+<td style="text-align:center"><strong>86.34</strong></td>
+</tr>
+<tr>
+<td style="text-align:center">TimesNet－Inception</td>
+<td style="text-align:center">85.49</td>
+</tr>
+<tr>
+<td style="text-align:center">FEDformer</td>
+<td style="text-align:center">84.97</td>
+</tr>
+<tr>
+<td style="text-align:center">Autoformer</td>
+<td style="text-align:center">84.26</td>
+</tr>
+</tbody>
+</table>
+</div>
+    </article>
+  </main>
+    <aside class="reading-sidebar toc-sidebar" aria-label="文章目录">
+      <details id="outline" class="sidebar-panel" open hidden><summary>文章目录</summary><nav aria-label="文章目录"></nav></details>
+    </aside>
+  </div>
+</body>
+</html>
