@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>关于 · Miller Wu</title>
-  <link rel="stylesheet" href="style.css?v=4bc2e8f6b4b3">
+  <link rel="stylesheet" href="style.css?v=e0522a4aa7d1">
   <script src="posts-data.js?v=bdf90ec04c61" defer></script>
   <script src="app.js?v=6665db192345" defer></script>
   <script src="header.js?v=293284986ded" defer></script>
@@ -14,9 +14,61 @@
     <a class="brand" href="./">MILLER WU <span>/ NOTES</span></a>
     <nav aria-label="主导航"><a href="./">HOME</a><a href="categories.html">CATEGORIES</a><a href="archives.html">ARCHIVES</a><a href="topics.html">TOPICS</a><a href="tags.html">TAGS</a><a href="about.html" aria-current="page">ABOUT</a><form class="nav-search" role="search" action="./#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
   </header>
-  <main class="writing">
+  <main class="writing about-page">
     <div class="list-head"><h1>关于</h1></div>
-    <div class="about-copy"><h2>Miller Wu</h2><p>这里记录关于人工智能、数据科学、工程实践与生活的学习和思考。</p><p>你可以按文章分类阅读，按年份查阅归档，也可以通过标签与搜索寻找感兴趣的内容。</p></div>
+    <p class="about-lead">公开维护的开源项目，源码在 <a href="https://github.com/MillerWu2014">GitHub</a>。</p>
+    <section class="projects" aria-label="开源项目">
+      <article class="project">
+        <div class="project-copy">
+          <p class="project-kicker">TypeScript · MIT</p>
+          <h2>marktext</h2>
+          <p>基于开源 Markdown 编辑器 MarkText，在正文右侧增加注释。批注可以挂到具体句子，并区分未解决与已解决，阅读和修订留在同一页。</p>
+          <a class="project-link" href="https://github.com/MillerWu2014/marktext" aria-label="查看 marktext 仓库">查看仓库 <span aria-hidden="true">→</span></a>
+        </div>
+        <figure>
+          <img src="assets/img/about/marktext-comment.png" alt="MarkText 中打开一篇 Markdown，右侧注释栏有一条指向正文的未解决批注" width="1024" height="768">
+          <figcaption>右侧注释栏，批注锚在对应句子上。</figcaption>
+        </figure>
+      </article>
+      <article class="project project--solo">
+        <div class="project-copy">
+          <p class="project-kicker">Python · Apache-2.0</p>
+          <h2>codex-full-sdk</h2>
+          <p>基于开源 Codex，把 Python SDK 做成与 app-server 对齐的客户端。接口覆盖会话与回合、登录与沙箱、系统提示、Skill 与 MCP、配置和文件系统。协议仍以上游子模块为准，客户端封装单独维护，并钉住与 CLI 一致的 runtime。</p>
+          <a class="project-link" href="https://github.com/MillerWu2014/codex-full-sdk" aria-label="查看 codex-full-sdk 仓库">查看仓库 <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="project project--flip">
+        <div class="project-copy">
+          <p class="project-kicker">TypeScript · Apache-2.0</p>
+          <h2>openagents-diy</h2>
+          <p>基于 OpenAgents 裁出的本地版。去掉登录和官网依赖，项目、会话和智能体都留在本机，也可以使用本地模型。同一局域网里的另一台电脑，用邀请码就能加入项目。</p>
+          <a class="project-link" href="https://github.com/MillerWu2014/openagents-diy" aria-label="查看 openagents-diy 仓库">查看仓库 <span aria-hidden="true">→</span></a>
+        </div>
+        <figure>
+          <img src="assets/img/about/openagents-local.png" alt="OpenAgents 的 Connect Agent 页面，本机已安装但尚未接入项目，另一台设备可通过配对码加入" width="1024" height="768">
+          <figcaption>本机智能体与另一台设备的接入页。</figcaption>
+        </figure>
+      </article>
+      <article class="project project--stack">
+        <div class="project-copy">
+          <p class="project-kicker">Python</p>
+          <h2>trajectory-cluster</h2>
+          <p>早期的论文复现，对应 Jae-Gil Lee、Jiawei Han 与 Kyu-Young Whang 在 SIGMOD 2007 提出的 Trajectory Clustering: A Partition-and-Group Framework。仓库实现了轨迹压缩，以及先划分线段、再对线段聚类。</p>
+          <a class="project-link" href="https://github.com/MillerWu2014/trajectory-cluster" aria-label="查看 trajectory-cluster 仓库">查看仓库 <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="project-shots">
+          <figure>
+            <img src="assets/img/about/trajectory-rdp.png" alt="一条轨迹的 RDP 压缩结果：绿色虚线是原轨迹，红色实线是压缩后的折线" width="800" height="500">
+            <figcaption>RDP 轨迹压缩。</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/img/about/trajectory-cluster.png" alt="四条样本轨迹与三条红色主轨迹，灰色圆点标出聚类位置" width="800" height="500">
+            <figcaption>线段聚类与主轨迹。</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
   </main>
 </body>
 </html>
