@@ -43,7 +43,7 @@
   {
     "name": "LLM技术框架",
     "slug": "llm-framework",
-    "description": "从 Decoder-only 架构出发，梳理分词、位置编码、激活函数、归一化、混合专家模型。",
+    "description": "从 Decoder-only 架构出发，梳理分词、注意力、位置编码、激活函数、归一化、混合专家模型。",
     "groups": [
       {
         "title": "模型架构与基础组件",
@@ -51,6 +51,7 @@
         "articles": [
           "LLMs为什么都采用Decoder-only结构?",
           "大模型中的Tokenization",
+          "LLM中的Attention机制详解",
           "Position Embedding",
           "从ReLU到SwiGLU",
           "大模型常用的Normalization"

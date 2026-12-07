@@ -31,6 +31,22 @@ window.BLOG_POSTS = [
     "url": "articles/2025-11-15-%E5%90%8E%E8%AE%AD%E7%BB%83%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0%E6%95%99%E7%A8%8B_%E6%95%B4%E4%BD%93%E5%A4%A7%E7%BA%B2.html"
   },
   {
+    "title": "LLM中的Attention机制详解",
+    "type": "技术笔记",
+    "series": "LLM技术框架",
+    "description": "自注意力（Self-Attention）是理解 Transformer 的核心。自注意力让每个 token 都能查看当前允许访问的其他 token，并根据相关程度，从它们那里提取信息，更新自己的表示。模型首先把文本切成 token，并转换为向量。假设整段输入组成矩阵： \\[X\\i…",
+    "date": "2025-08-19",
+    "categories": [
+      "LLM"
+    ],
+    "tags": [
+      "llm",
+      "模型架构",
+      "Attention"
+    ],
+    "url": "articles/2025-08-19-LLM%E4%B8%AD%E7%9A%84Attention%E6%9C%BA%E5%88%B6%E8%AF%A6%E8%A7%A3.html"
+  },
+  {
     "title": "必读的Agent相关研究",
     "type": "知识体系",
     "series": "Agent",

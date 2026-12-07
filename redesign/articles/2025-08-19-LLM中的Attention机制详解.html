@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM中的Attention机制详解 · Miller Wu</title>
+  <link rel="stylesheet" href="../style.css?v=e0522a4aa7d1">
+  <link rel="stylesheet" href="../reader.css?v=d5e06d7df629">
+  <script src="../reader.js?v=85a6a9b7afa7" defer></script>
+  <script src="../header.js?v=293284986ded" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">MILLER WU <span>/ NOTES</span></a>
+    <nav aria-label="主导航"><a href=".././">HOME</a><a href="../categories.html">CATEGORIES</a><a href="../archives.html">ARCHIVES</a><a href="../topics.html">TOPICS</a><a href="../tags.html">TAGS</a><a href="../about.html">ABOUT</a><form class="nav-search" role="search" action=".././#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
+  </header>
+  <div class="reading-layout">
+    <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
+      <details class="sidebar-panel" open>
+        <summary>分类文章</summary>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>LLM</h2><a href="2026-11-25-LLMs%E4%B8%BA%E4%BB%80%E4%B9%88%E9%83%BD%E9%87%87%E7%94%A8Decoder-only%E7%BB%93%E6%9E%84.html">LLMs为什么都采用Decoder-only结构?</a><a href="2026-11-25-%E5%A4%A7%E6%A8%A1%E5%9E%8B%E4%B8%AD%E7%9A%84Tokenization.html">大模型中的Tokenization</a><a href="2025-08-19-LLM%E4%B8%AD%E7%9A%84Attention%E6%9C%BA%E5%88%B6%E8%AF%A6%E8%A7%A3.html" aria-current="page">LLM中的Attention机制详解</a><a href="2026-11-25-Position%20Embedding.html">Position Embedding</a><a href="2026-11-25-%E4%BB%8EReLU%E5%88%B0SwiGLU.html">从ReLU到SwiGLU</a><a href="2026-11-25-%E5%A4%A7%E6%A8%A1%E5%9E%8B%E5%B8%B8%E7%94%A8%E7%9A%84Normalization.html">大模型常用的Normalization</a><a href="2026-11-25-%E5%9B%BE%E8%A7%A3%20MoE%20%E6%A8%A1%E5%9E%8B.html">图解 MoE 模型</a><a href="2026-11-25-%E7%90%86%E8%A7%A3DeepSeek%E5%9C%A8MoE%E6%8A%80%E6%9C%AF%E7%9A%84%E6%BC%94%E8%BF%9B%E8%BF%87%E7%A8%8B%E5%92%8C%E5%85%B7%E4%BD%93%E5%AE%9E%E7%8E%B0.html">理解DeepSeek在MoE技术的演进过程和具体实现</a></section></nav>
+      </details>
+    </aside>
+    <main class="reader">
+    <div class="article-topbar">
+      <a class="jump" href="../#writing">← 文章索引</a>
+      <div class="markdown-actions" aria-label="Markdown 操作">
+        <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
+        <a id="download-markdown" href="../assets/markdown/2025-08-19-LLM%E4%B8%AD%E7%9A%84Attention%E6%9C%BA%E5%88%B6%E8%AF%A6%E8%A7%A3.md" download="2025-08-19-LLM中的Attention机制详解.md">下载 Markdown ↓</a>
+      </div>
+    </div>
+    <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
+    <p id="status" role="status" hidden></p>
+    <article>
+      <header>
+        <p class="count"><time datetime="2025-08-19">2025-08-19</time></p>
+        <h1>LLM中的Attention机制详解</h1>
+      </header>
+      <div class="prose" id="body"><h2 id="1self-attention自注意力">1.<strong>Self-Attention（自注意力）</strong></h2>
+<p>自注意力（Self-Attention）是理解 Transformer 的核心。自注意力让每个 token 都能查看当前允许访问的其他 token，并根据相关程度，从它们那里提取信息，更新自己的表示。模型首先把文本切成 token，并转换为向量。假设整段输入组成矩阵：
+<div class="math inline">\[X\in\mathbb{R}^{n\times d_{\text{model}}}\]</div>
+其中 <span class="math inline">\(n\)</span> 是 token 数量，每一行是一个 token 的表示。随后，通过三个可学习的投影矩阵，得到：
+<div class="math inline">\[Q=XW_Q,\qquad K=XW_K,\qquad V=XW_V\]</div>
+可以把它们理解为：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center"><strong>向量</strong></th>
+<th style="text-align:center"><strong>名称</strong></th>
+<th style="text-align:center"><strong>直观含义</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><span class="math inline">\(Q\)</span></td>
+<td style="text-align:center">Query，查询</td>
+<td style="text-align:center">我现在需要什么信息？</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="math inline">\(K\)</span></td>
+<td style="text-align:center">Key，键</td>
+<td style="text-align:center">我有什么特征，可供别人匹配？</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="math inline">\(V\)</span></td>
+<td style="text-align:center">Value，值</td>
+<td style="text-align:center">如果关注我，我能提供什么信息？</td>
+</tr>
+</tbody>
+</table>
+<p><strong>同一个 token 同时拥有 Q、K、V。</strong> 它既能寻找信息，也能被其他 token 关注，并提供信息。这三个向量通过训练学习得到，并非人工指定。</p>
+<h3 id="11-注意力计算">1.1 注意力计算</h3>
+<p>以第 <span class="math inline">\(i\)</span>个 token 为例，用它的查询向量<span class="math inline">\(q_i\)</span>，与每个可见 token 的键向量<span class="math inline">\(k_j\)</span>做点积：
+<div class="math inline">\[s_{ij}=\frac{q_i^\top k_j}{\sqrt{d_k}}\]</div></p>
+<p>点积衡量查询与键的匹配程度。<span class="math inline">\(d_k\)</span> 是键向量的维度，除以 <span class="math inline">\(\sqrt{d_k}\)</span> 有助于控制分数尺度，避免维度增大时 softmax 过于尖锐。再使用 softmax，将这些分数转换成权重：
+<div class="math inline">\[\alpha_{ij} = \frac{\exp(s_{ij})} {\sum_{t\in\text{可见位置}}\exp(s_{it})}\]</div>
+对于固定的查询位置<span class="math inline">\(i\)</span>，所有可见位置的权重之和为 1。</p>
+<blockquote>
+<p>当一个权重接近 1、其他权重接近 0 时，这些导数都接近 0。于是，经过这条注意力权重路径传回 <span class="math inline">\(Q\)</span>、<span class="math inline">\(K\)</span> 的梯度可能很小，模型就更难调整“应该关注谁”。</p>
+<p>尤其在训练初期，模型可能因为尚未学好的点积分数，就对某个位置产生极强偏好，而纠正这种偏好的学习信号又很弱。</p>
+</blockquote>
+<h3 id="12-信息提取">1.2 信息提取</h3>
+<p>对各个 token 的值向量加权求和：</p>
+<div class="math block">
+\[z_i=\sum_{j\in\text{可见位置}}\alpha_{ij}v_j\]
+</div>
+<p>例如，某个 token 对三个可见 token 的注意力权重是：<span class="math inline">\([0.7,;0.2,;0.1]\)</span>，那么它得到的输出就是：<span class="math inline">\[z_i=0.7v_1+0.2v_2+0.1v_3\]</span>。因此，<strong>注意力的输出是一个融合了上下文信息的新向量</strong>。注意力权重只是生成这个向量的中间步骤。</p>
+<p>把所有 token 的计算合在一起，就是经典公式：</p>
+<div class="math block">
+\[\boxed{ \operatorname{Attention}(Q,K,V) = \operatorname{softmax} \left(\frac{QK^\top}{\sqrt{d_k}}+M\right)V }\]
+</div>
+<p>其中 softmax 按行计算，<span class="math inline">\(M\)</span> 是掩码矩阵，用来控制哪些位置可以被关注。</p>
+<div class="math block">
+\[\boxed{ \text{输入表示} ;\rightarrow; Q,K,V ;\rightarrow; QK^\top\text{ 匹配} ;\rightarrow; \text{softmax 权重} ;\rightarrow; \text{对 }V\text{ 加权求和} }\]
+</div>
+<p>还有两个边界需要记住：标准自注意力需要配合位置编码或位置相关机制来利用词序；注意力输出通常还会经过输出投影、残差连接等后续处理，才构成完整 Transformer 层的一部分。</p>
+<h2 id="2mha多头注意力机制">2.<strong>MHA(多头注意力机制)</strong></h2>
+<p>MHA（Multi-Head Attention，多头注意力）注意力计算上，<strong>同时运行多个注意力头，再把它们的结果融合起来</strong>。在自注意力场景中，每个头都读取同一段输入，但使用各自的 Q、K、V 投影参数，因此可以学到不同的信息提取方式。</p>
+<p><strong>多头注意力的意义，是让同一个 token 能同时用多组不同的权重提取上下文信息，再把结果组合起来。<strong>单头也能关注多个词，但它对当前 token 只生成</strong>一组注意力权重</strong>；多头则能生成多组，分别进行信息汇总。</p>
+<h3 id="21每个头有自己的-qkv">2.1每个头有自己的 Q、K、V</h3>
+<p>设输入为：
+<div class="math inline">\[X\in\mathbb{R}^{n\times d_{\text{model}}}\]</div></p>
+<p>对于第 <span class="math inline">\(r\)</span> 个头：
+<div class="math inline">\[Q_r=XW_Q^{(r)},\qquad K_r=XW_K^{(r)},\qquad V_r=XW_V^{(r)}\]</div></p>
+<p>然后各自执行我们熟悉的注意力计算：
+<div class="math inline">\[H_r= \operatorname{softmax} \left( \frac{Q_rK_r^\top}{\sqrt{d_k}}+M \right)V_r\]</div>
+关键在于：<strong>每个头都产生自己的一张注意力权重矩阵</strong>，因此不同的头可以从同一序列中提取不同的信息。对于因果自注意力，各个头通常使用相同的因果掩码，保证它们都不能看到未来位置。</p>
+<h3 id="22-多个头的融合">2.2 多个头的融合</h3>
+<p>假设有 <span class="math inline">\(h\)</span> 个头，先把它们的输出沿着特征维度拼接：
+<div class="math inline">\[H=\operatorname{Concat}(H_1,H_2,\ldots,H_h)\]</div>
+再经过一个可学习的输出投影矩阵：
+<div class="math inline">\[\boxed{ \operatorname{MHA}(X) = \operatorname{Concat}(H_1,\ldots,H_h)W_O }\]</div>
+这里有两个不同的动作：(i) <strong>拼接</strong>：把各个头提供的信息放在一起。(ii) <strong>输出投影</strong>：学习如何组合这些信息，得到最终输出表示。整个流程如下：</p>
+<div class="code-block"><div class="code-toolbar"><span>tex</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-tex">                                                 同一份输入 X
+                                            ┌────────┼────────┐
+                                            ↓        ↓        ↓
+                                         头 1      头 2     … 头 h
+                                        Q₁ K₁ V₁  Q₂ K₂ V₂   Qₕ Kₕ Vₕ
+                                            ↓        ↓        ↓
+                                        Attention Attention  Attention
+                                            ↓        ↓        ↓
+                                           H₁       H₂       Hₕ
+                                            └────────┼────────┘
+                                                     ↓
+                                                    拼接
+                                                     ↓
+                                                输出投影 W<span class="nb">_</span>O
+                                                     ↓
+                                                 MHA 的输出
+</code></pre></div>
+<h3 id="23-为什么一个大头不能替代多个小头">2.3 为什么一个&quot;大头&quot;不能替代多个&quot;小头&quot;</h3>
+<blockquote>
+<p><strong>每个头通常仍然能访问所有允许的 token，划分的是特征表示空间。</strong> 例如，8 个头都可以查看整段历史，而非每个头只看其中八分之一的 token。实现时，通常先用较大的投影矩阵一次性生成所有头的 Q、K、V，再重排为多个头。这在数学上等价于前面分别使用每个头的投影矩阵。</p>
+</blockquote>
+<p>关键在于，每个头都有自己独立的 softmax：
+<div class="math inline">\[H_r=\underbrace{\operatorname{softmax} \left(\frac{Q_rK_r^\top}{\sqrt{d_k}}+M\right)}_{\text{第 }r\text{ 组注意力权重}}V_r\]</div>
+一个大头即使把 <span class="math inline">\(V\)</span> 做得很宽，对于当前 token，仍然用同一组位置权重对所有值特征进行汇总。多头则允许<strong>不同的特征子空间使用不同的位置权重</strong>，从而提供更灵活的信息提取方式。</p>
+<p>在总维度固定时，例如把 512 维拆成 8 个 64 维的头，主要投影和注意力矩阵乘法的计算量与一个 512 维大头处于同一量级。不过，多头会产生更多注意力权重，实际内存开销和运行速度还取决于实现。</p>
+<p>所以，MHA 的核心收益是：<strong>让模型在同一层中，从多个角度建立 token 之间的联系。</strong> 头数也不是越多越好；总维度固定时，头越多，每个头的维度就越小，部分头也可能学到重复的模式。</p>
+<h2 id="3causalattention因果注意力">3.<strong>CausalAttention（因果注意力）</strong></h2>
+<p>因果注意力（Causal Attention）的核心规则是<strong>每个位置只能关注自己和之前的 token，不能关注未来的 token</strong>。它沿用Q、K、V 和注意力计算，只是限制了“哪些位置可以被关注”。</p>
+<h3 id="31-为什么需要限制">3.1 为什么需要限制</h3>
+<p>自回归语言模型的任务，是根据已有内容预测下一个 token。训练时，输入与预测目标错开一个位置。**如果它能直接关注后面的Token，训练就泄露了答案。**因果注意力通过屏蔽未来位置，保证训练符合“根据已有内容预测后续内容”的任务要求。</p>
+<h3 id="32-如何实现掩码">3.2 如何实现掩码</h3>
+<p>设序列为 <code>我 / 喜欢 / 学习</code>，可见范围如下：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">查询位置 ↓ / 被关注位置 →</th>
+<th style="text-align:center">我</th>
+<th style="text-align:center">喜欢</th>
+<th style="text-align:center">学习</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">我</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">禁止</td>
+<td style="text-align:center">禁止</td>
+</tr>
+<tr>
+<td style="text-align:center">喜欢</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">禁止</td>
+</tr>
+<tr>
+<td style="text-align:center">学习</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+</tr>
+</tbody>
+</table>
+<p>对应的加法掩码为：
+<div class="math inline">\[M= \begin{bmatrix} 0&amp;-\infty&amp;-\infty\\ 0&amp;0&amp;-\infty\\ 0&amp;0&amp;0 \end{bmatrix}\]</div>
+把它加入注意力分数，再按行执行 softmax：
+<div class="math inline">\[\boxed{ \operatorname{CausalAttention}(Q,K,V) = \operatorname{softmax} \left( \frac{QK^\top}{\sqrt{d_k}}+M \right)V }\]</div></p>
+<p>禁止位置加上 <span class="math inline">\(-\infty\)</span>，经过指数运算后变成 0，因此注意力权重为 0。<strong>对角线保留，是因为当前位置的 token 已经是已知输入；该位置的输出用于预测下一个 token。</strong></p>
+<h3 id="33-训练并行但逐步生成">3.3. 训练并行但逐步生成</h3>
+<p>**因果限制的是信息依赖，不要求训练按 token 逐个计算。**训练时，整段文本已经给定，可以一次计算所有位置的 Q、K、V，再用掩码阻止未来信息流入。这样，多个位置的下一 token 预测可以并行完成。生成时，下一个 token 尚未确定，通常需要：
+<div class="math inline">\[\text{已有文本} \rightarrow \text{预测下一个 token} \rightarrow \text{加入文本} \rightarrow \text{继续预测}\]</div>
+此时常用 <strong>KV Cache</strong> 保存历史 token 的 K、V，避免每一步重复计算它们。</p>
+<h2 id="4grouped-query-attentiongqa">4.<strong>Grouped Query Attention(GQA)</strong></h2>
+<p>GQA（Grouped Query Attention，分组查询注意力）的核心是<strong>保留多个 Q 头，让一组 Q 头共享同一组 K、V</strong>。它主要用于降低大语言模型生成时的 <strong>KV Cache 内存占用和读取开销</strong>。先理解它与 MHA 的结构区别。</p>
+<h3 id="41-从-mha-到-gqa">4.1 从 MHA 到 GQA</h3>
+<p>在 MHA 中，每个头都有自己的 Q、K、V。例如有 8 个头：
+<div class="math inline">\[Q_1\leftrightarrow(K_1,V_1),\quad Q_2\leftrightarrow(K_2,V_2),\quad\ldots,\quad Q_8\leftrightarrow(K_8,V_8)\]</div>
+GQA 则减少 K、V 头的数量。例如，保留 <strong>8 个 Q 头，使用 2 个 KV 头</strong>：</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">                                                Q₁ ─┐
+                                                Q₂ ─┤
+                                                Q₃ ─┼── 共享 K₁、V₁
+                                                Q₄ ─┘
+
+                                                Q₅ ─┐
+                                                Q₆ ─┤
+                                                Q₇ ─┼── 共享 K₂、V₂
+                                                Q₈ ─┘
+</code></pre></div>
+<p>每组有 4 个 Q 头，共享一个 K 头和一个 V 头。<strong>共享 K、V，不代表共享注意力权重。</strong> 因为各个 Q 头不同，即使面对相同的 K，也能计算出不同的匹配分数，得到不同的注意力分布。</p>
+<h3 id="42--query-头计算">4.2  Query 头计算</h3>
+<p>设第 <span class="math inline">\(r\)</span> 个 Query 头属于第 <span class="math inline">\(g(r)\)</span> 组，那么：
+<div class="math inline">\[\begin{align}
+Q_r&amp;=XW_Q^{(r)} \\
+K_{g(r)}
+&amp;=XW_K^{(g(r))}\\
+\qquad V_{g(r)}&amp;=XW_V^{(g(r))}
+\end{align}\]</div>
+该 Q 头的输出为：
+<div class="math inline">\[H_r= \operatorname{softmax} \left( \frac{Q_rK_{g(r)}^\top}{\sqrt{d_k}}+M \right)V_{g(r)}\]</div>
+然后，与 MHA 一样，把所有 Q 头对应的输出拼接，再进行输出投影：
+<div class="math inline">\[\operatorname{GQA}(X) = \operatorname{Concat}(H_1,\ldots,H_{h_q})W_O\]</div>
+其中 <span class="math inline">\(h_q\)</span> 是 Q 头数，<span class="math inline">\(h_{kv}\)</span> 是 KV 头数。通常让 <span class="math inline">\(h_q\)</span> 能被 <span class="math inline">\(h_{kv}\)</span> 整除，每组有：<span class="math inline">\[\frac{h_q}{h_{kv}}\]</span>个 Q 头。</p>
+<h3 id="43-如何节省-kv-cache">4.3 如何节省 KV Cache</h3>
+<p>自回归生成时，每一层都会缓存历史 token 的 K、V，供后面的 token 使用。历史 Q 通常无需缓存，因为新一步主要用<strong>当前 token 的 Q</strong>去查询历史及当前的 K、V。假设：</p>
+<ul>
+<li>32 个 Q 头；</li>
+<li>每个头维度为 128；</li>
+<li>MHA 使用 32 个 KV 头；</li>
+<li>GQA 使用 8 个 KV 头。</li>
+</ul>
+<p>那么每层、每个 token 需要缓存的元素数量为：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">结构</th>
+<th style="text-align:center">K 的元素数</th>
+<th style="text-align:center">V 的元素数</th>
+<th style="text-align:center">合计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">MHA</td>
+<td style="text-align:center"><span class="math inline">\(32\times128\)</span></td>
+<td style="text-align:center"><span class="math inline">\(32\times128\)</span></td>
+<td style="text-align:center">8192</td>
+</tr>
+<tr>
+<td style="text-align:center">GQA</td>
+<td style="text-align:center"><span class="math inline">\(8\times128\)</span></td>
+<td style="text-align:center"><span class="math inline">\(8\times128\)</span></td>
+<td style="text-align:center">2048</td>
+</tr>
+</tbody>
+</table>
+<p>因此，在层数、序列长度和存储精度等条件相同时：
+<div class="math inline">\[\frac{\text{GQA 的 KV Cache 大小}} {\text{MHA 的 KV Cache 大小}} = \frac{h_{kv}}{h_q} = \frac{8}{32} = \frac14\]</div>
+<strong>这个例子中，KV Cache 减少了 75%。</strong> 更小的缓存也有助于减少解码时读取 K、V 的内存流量，支持更长的上下文或更大的批量。但是减少KV Cache也是有代价的。</p>
+<p>GQA 减少了独立的 K、V 投影，因此限制了不同头分别构造 K、V 表示的自由度。它在<strong>表示能力与推理效率之间做取舍</strong>，效果取决于分组数量、模型训练和具体任务。</p>
+<p>同时，GQA 仍然为每个 Q 头计算自己的注意力分布，因而：</p>
+<ul>
+<li>注意力权重的逻辑形状仍是 <span class="math inline">\(h_q\times n\times n\)</span>，因果场景只允许访问下三角位置。</li>
+<li><span class="math inline">\(QK^\top\)</span> 和对 V 加权求和的主要算术量，并不会因为 KV 头数降为四分之一，就同步降为四分之一。</li>
+<li>解码速度的提升取决于硬件、实现和负载，不能直接等同于缓存缩小的比例。</li>
+</ul>
+<h2 id="5muti-head-latent-attentionmla">5.<strong>Muti-head Latent Attention(MLA)</strong></h2>
+<p><strong>MLA（Multi-head Latent Attention，多头潜在注意力）的核心是：把各个头所需的 K、V 信息，联合编码成一个更小的潜在向量，生成时缓存这个向量。</strong></p>
+<blockquote>
+<p><strong>GQA 通过减少 KV 头来节省缓存；MLA 通过低维表示来节省缓存。</strong> 以下以 DeepSeek-V2 提出的 MLA 为例</p>
+</blockquote>
+<h3 id="51-潜在向量">5.1 潜在向量</h3>
+<p>对位置 <span class="math inline">\(t\)</span> 的输入表示 <span class="math inline">\(x_t\)</span>，先进行一次降维投影：
+<div class="math inline">\[\boxed{c_t^{KV}=W_Dx_t}\]</div>
+其中：<span class="math inline">\(x_t\)</span>：当前 token 的输入表示；<span class="math inline">\(W_D\)</span>：可学习的降维矩阵；<span class="math inline">\(c_t^{KV}\)</span>：维度较小、供 K 和 V 共同使用的潜在向量。这里使用列向量记法，因此矩阵写在左边。“潜在”表示，它不是直接拿来做注意力的完整 K、V，而是<strong>用于构造它们的内部表示</strong>。</p>
+<h3 id="52-从潜在向量得到多个头">5.2 从潜在向量得到多个头</h3>
+<p>每个头使用自己的上投影矩阵，从同一个潜在向量中构造 K、V：
+<div class="math inline">\[k_{t,r}^{C}=W_{UK}^{(r)}c_t^{KV} \\
+ v_{t,r}=W_{UV}^{(r)}c_t^{KV}\]</div>
+其中 <span class="math inline">\(r\)</span> 表示头编号，<span class="math inline">\(C\)</span> 表示内容部分，后面会解释为什么要区分内容和位置。</p>
+<div class="code-block"><div class="code-toolbar"><span>tex</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-tex">                                                    输入 xₜ
+                                                       ↓
+                                                    降维投影
+                                                       ↓
+                                                  潜在向量 cₜᴷⱽ
+                                                ↙      ↓      ↘
+                                                不同的可学习上投影
+                                             ↓         ↓         ↓
+                                           K₁、V₁    K₂、V₂   … Kₕ、Vₕ
+</code></pre></div>
+<p><strong>共享潜在向量，不代表各个头的 K、V 相同。</strong> 因为各头的上投影矩阵不同，它们可以从相同的压缩表示中构造不同的 K、V。这与 GQA 中“一组 Q 头直接共用相同 K、V”有所区别。</p>
+<h3 id="53-如何计算注意力">5.3 如何计算注意力</h3>
+<p>先暂时忽略位置编码。第 <span class="math inline">\(r\)</span> 个头，用当前位置 <span class="math inline">\(t\)</span> 的 Q，匹配历史位置 <span class="math inline">\(j\)</span> 的 K：
+<div class="math inline">\[s_{t,j,r} = \frac{q_{t,r}^{\top}k_{j,r}^{C}}{\sqrt{d_k}}\]</div>
+应用因果掩码、执行 softmax 后，得到权重：
+<div class="math inline">\[\alpha_{t,j,r} = \operatorname{softmax}_{j}(s_{t,j,r}+M_{t,j})\]</div>
+再对 V 加权求和：
+<div class="math inline">\[o_{t,r} = \sum_{j\le t}\alpha_{t,j,r}v_{j,r}\]</div>
+各个头的输出仍然需要合并，并经过输出投影。因此，我们之前的 <strong>“Q、K 匹配 → softmax → 对 V 加权求和”</strong> 这条主线依然成立。</p>
+<h3 id="54-不需将历史-kv-全部还原">5.4 不需将历史 K、V 全部还原</h3>
+<p>MLA 的关键是<strong>通过调整矩阵乘法的结合顺序，可以直接使用潜在缓存，避免显式展开完整的历史 K、V。<strong>看 K 的内容分支：
+<div class="math inline">\[q_{t,r}^{\top}k_{j,r}^{C} = q_{t,r}^{\top}W_{UK}^{(r)}c_j^{KV}\]</div>
+重新结合：
+<div class="math inline">\[= \underbrace{ \left((W_{UK}^{(r)})^\top q_{t,r}\right)^\top }_{\text{先变换当前 Q}} c_j^{KV}\]</div>
+也就是说，可以先变换当前 Q，再直接匹配历史潜在向量。V 分支也可以调整：
+<div class="math inline">\[\begin{aligned} o_{t,r} &amp;=\sum_{j\le t}\alpha_{t,j,r}W_{UV}^{(r)}c_j^{KV}\\ &amp;=W_{UV}^{(r)} \left(\sum_{j\le t}\alpha_{t,j,r}c_j^{KV}\right) \end{aligned}\]</div>
+即</strong>先汇总潜在向量，再做上投影</strong>。论文进一步将这些上投影吸收到相关的查询和输出投影中。</p>
+<blockquote>
+<p>注意：这一步的代数重排是等价的；但低维瓶颈本身限制了表示空间，并不意味着可以无损压缩任意已经训练好的 MHA。</p>
+</blockquote>
+<h2 id="6gated-attention门控注意力">6.<strong>Gated Attention(门控注意力)</strong></h2>
+<p>门控注意力（Gated Attention）的核心是让模型根据当前输入，决定注意力提取出的信息应该保留多少。“门控注意力”有多种具体设计。这里学习一种适用于 LLM 的代表形式：<strong>在每个注意力头的输出之后、最终输出投影之前，加一个 sigmoid 门。</strong></p>
+<h3 id="61-注意力为什么加gate">6.1 注意力为什么加Gate</h3>
+<p>注意力通过 softmax 决定关注哪些位置：
+<div class="math inline">\[\alpha_{t,j} = \operatorname{softmax}_j(s_{t,j})\]</div>
+然后汇总信息：
+<div class="math inline">\[o_t=\sum_j\alpha_{t,j}v_j\]</div>
+但 softmax 有一个特点：
+<div class="math inline">\[\sum_j\alpha_{t,j}=1\]</div>
+<strong>即使当前没有特别有用的上下文，这些位置仍然会分到总和为 1 的权重。</strong> 注意，加权结果仍然可能因为 V 的数值或相互抵消而接近零，但 softmax 本身没有一个独立的“整体少传一点”的控制量。门控就提供了这个控制量：
+<div class="math inline">\[\boxed{\widetilde{o}_t=g_t\odot o_t}\]</div>
+其中，<span class="math inline">\(g_t\)</span> 是门值，<span class="math inline">\(\odot\)</span> 表示逐元素相乘。</p>
+<h3 id="62-gate值如何得到">6.2 Gate值如何得到</h3>
+<p>门值由当前 token 的输入表示计算，而不是人工设定：
+<div class="math inline">\[g_t=\sigma(W_gx_t+b_g)\]</div>
+其中 <span class="math inline">\(W_g,b_g\)</span> 是训练参数，sigmoid 函数为：<span class="math inline">\(\sigma(u)=\frac{1}{1+e^{-u}}\)</span>，它把数值映射到 <span class="math inline">\(0\)</span> 到 <span class="math inline">\(1\)</span> 之间：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">门的输入 <span class="math inline">\(u\)</span></th>
+<th style="text-align:center">门值 <span class="math inline">\(\sigma(u)\)</span></th>
+<th style="text-align:center">效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><span class="math inline">\(-5\)</span></td>
+<td style="text-align:center">约 0.007</td>
+<td style="text-align:center">几乎关闭</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="math inline">\(0\)</span></td>
+<td style="text-align:center">0.5</td>
+<td style="text-align:center">保留一半</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="math inline">\(5\)</span></td>
+<td style="text-align:center">约 0.993</td>
+<td style="text-align:center">几乎全部保留</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Gate不是通常意义上只能开或关的开关，而是可连续调节的“阀门”。</strong> 它通过反向传播，与模型其他参数一起学习。</p>
+<h3 id="63-对模型的帮助">6.3 对模型的帮助</h3>
+<p>首先，模型可以根据当前 token，动态抑制某些头或某些特征的输出，让上下文信息的注入更有选择性。其次，sigmoid 门引入了额外的<strong>输入相关非线性</strong>：
+<div class="math inline">\[\widetilde o(x)=\sigma(W_gx+b_g)\odot o(x)\]</div>
+因为门会随输入变化，它通常不能简单合并成一个固定的线性投影矩阵。</p>
+<blockquote>
+<p>相关论文还观察到：这种输出门控可以改善训练稳定性、缓解注意力过度集中到序列开头的 <strong>attention sink（注意力汇聚）</strong> 现象，并改善部分长上下文外推结果。这些是特定实验中的发现，具体收益取决于模型与训练设置。<a href="https://arxiv.org/abs/2505.06708">研究论文</a></p>
+</blockquote>
+<p>这里有个重要区别：<strong>输出门控在当前这次前向计算中，并不直接修改 softmax 权重。</strong> 它调节的是加权汇总后的结果；对注意力分布的影响可以通过训练逐渐形成。</p>
+<h2 id="7linear-attention线性注意力">7.<strong>Linear Attention（线性注意力）</strong></h2>
+<p>性注意力（Linear Attention）的核心是<strong>改变注意力的计算形式，让计算量在特征维度固定时，随序列长度近似线性增长</strong>。它还可以把历史信息累积进一个固定大小的状态，使自回归生成不必保存不断增长的逐 token KV Cache。下面从经典的核函数线性注意力讲起。</p>
+<p>普通的注意力机制由于内积计算，时间复杂度在<span class="math inline">\[O(n^2d)\]</span>（<span class="math inline">\[\underbrace{Q}_{n\times d} \underbrace{K^\top}_{d\times n} \rightarrow \underbrace{QK^\top}_{n\times n}\]</span>），序列长度翻倍，这部分计算量大约变成四倍。因果掩码虽然屏蔽约一半的位置，增长趋势仍然是平方级。</p>
+<h3 id="71-能不能先算">7.1 能不能先算 <span class="math inline">\(K^\top V\)</span></h3>
+<p>先暂时去掉 softmax 和缩放，只看矩阵乘法：
+<div class="math inline">\[(QK^\top)V=Q(K^\top V)\]</div>
+两种顺序的结果相同，但中间矩阵不同：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">顺序</th>
+<th style="text-align:center">中间矩阵形状</th>
+<th style="text-align:center">主要计算量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">先算 <span class="math inline">\(QK^\top\)</span></td>
+<td style="text-align:center"><span class="math inline">\(n\times n\)</span></td>
+<td style="text-align:center"><span class="math inline">\(O(n^2d)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:center">先算 <span class="math inline">\(K^\top V\)</span></td>
+<td style="text-align:center"><span class="math inline">\(d\times d\)</span></td>
+<td style="text-align:center"><span class="math inline">\(O(nd^2)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>当 <span class="math inline">\(d\)</span> 固定时，后一种计算量随 <span class="math inline">\(n\)</span> 线性增长。<strong>但标准注意力不能直接这样重排，因为中间有 softmax：</strong>
+<div class="math inline">\[\operatorname{softmax}(QK^\top)V \neq Q(K^\top V)\]</div>
+线性注意力需要改变相似度函数，才能利用这种结合顺序。</p>
+<h3 id="72-用可分解的相似度替代-softmax-中指数">7.2 用可分解的相似度替代 softmax 中指数</h3>
+<p>普通注意力对位置 <span class="math inline">\(i\)</span> 的输出，可以写成：
+<div class="math inline">\[o_i= \frac{ \sum_j\exp(q_i^\top k_j/\sqrt d)v_j }{ \sum_j\exp(q_i^\top k_j/\sqrt d) }\]</div>
+经典线性注意力使用特征映射 <span class="math inline">\(\phi\)</span>，定义另一种相似度：
+<div class="math inline">\[\operatorname{sim}(q_i,k_j) =\phi(q_i)^\top\phi(k_j)\]</div>
+通常选择非负特征，使相似度非负。于是：
+<div class="math inline">\[o_i= \frac{ \sum_j\left[\phi(q_i)^\top\phi(k_j)\right]v_j }{ \sum_j\phi(q_i)^\top\phi(k_j) }\]</div>
+<strong>这一般是新的注意力函数，并非对标准 softmax 的精确改写。</strong> 有些方法选择其他核函数，有些方法近似 softmax 的指数核。</p>
+<h3 id="73-先汇总-kv再接受查询">7.3 先汇总 K、V再接受查询</h3>
+<p>采用列向量记法，把与 <span class="math inline">\(j\)</span> 无关的 <span class="math inline">\(\phi(q_i)\)</span> 提到求和外：
+<div class="math inline">\[\boxed{ o_i= \frac{ \phi(q_i)^\top \underbrace{\left(\sum_j\phi(k_j)v_j^\top\right)}_{S} }{ \phi(q_i)^\top \underbrace{\left(\sum_j\phi(k_j)\right)}_{z} } }\]</div>
+这里输出按行向量书写，重点看两个共享量：<span class="math inline">\(S=\sum_j\phi(k_j)v_j^\top, \qquad z=\sum_j\phi(k_j)\)</span>。如果 <span class="math inline">\(\phi(k_j)\)</span> 的维度为 <span class="math inline">\(m\)</span>，V 的维度为 <span class="math inline">\(d_v\)</span>，那么：</p>
+<ul>
+<li><span class="math inline">\(S\)</span> 是 <span class="math inline">\(m\times d_v\)</span> 的矩阵，汇总 K、V 的关联。</li>
+<li><span class="math inline">\(z\)</span> 是 <span class="math inline">\(m\)</span> 维向量，用于归一化。</li>
+</ul>
+<p>所有查询都可以使用这份汇总，而无需显式构造 <span class="math inline">\(n\times n\)</span> 的注意力矩阵。</p>
+<h3 id="74-因果线性注意力实现">7.4 因果线性注意力实现</h3>
+<p>生成式 LLM 不能使用未来信息，因此每个位置只累积到自己：
+<div class="math inline">\[S_t=\sum_{j\le t}\phi(k_j)v_j^\top \\   z_t=\sum_{j\le t}\phi(k_j)\]</div>
+它们可以递推更新：
+<div class="math inline">\[\boxed{ S_t=S_{t-1}+\phi(k_t)v_t^\top } \\ \boxed{ z_t=z_{t-1}+\phi(k_t) }\]</div>
+当前输出为：
+<div class="math inline">\[o_t= \frac{\phi(q_t)^\top S_t} {\phi(q_t)^\top z_t}\]</div>
+实现中通常还要对分母做数值保护。</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">                                              历史状态 Sₜ₋₁、zₜ₋₁
+                                                        ＋
+                                              当前 token 的 K、V 信息
+                                                        ↓
+                                              更新状态 Sₜ、zₜ
+                                                        ↓
+                                              用当前 Q 读取状态
+                                                        ↓
+                                                      输出 oₜ
+</code></pre></div>
+<p><strong>历史变长时，状态的形状不变。</strong> 这也是线性注意力可以用类似 RNN 的方式进行生成的原因。</p>
+<h2 id="8sliding-window-attentionswa">8.<strong>Sliding Window Attention(SWA)</strong></h2>
+<p>滑动窗口注意力（Sliding Window Attention，SWA）的核心，是让每个 token 只关注附近一定范围内的 token。这里讨论 LLM 中常见的<strong>因果滑动窗口注意力</strong>：每个位置只能关注自己和最近的一段历史。</p>
+<h3 id="81-从因果注意力到滑动窗口">8.1 从因果注意力到滑动窗口</h3>
+<p>普通因果注意力允许当前位置访问全部历史。SWA 则进一步限制，只保留最近的窗口。假设窗口大小 <span class="math inline">\(w=3\)</span>，这里约定<strong>包含当前位置</strong>：</p>
+<div class="code-block"><div class="code-toolbar"><span>tex</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-tex">处理位置 1：[1]
+处理位置 2：[1 2]
+处理位置 3：[1 2 3]
+处理位置 4：  [2 3 4]
+处理位置 5：    [3 4 5]
+处理位置 6：      [4 5 6]
+</code></pre></div>
+<p>窗口随着当前位置向前移动，因此叫“滑动窗口”。对于第 <span class="math inline">\(t\)</span> 个位置，允许访问的范围是：
+<div class="math inline">\[\boxed{\max(1,t-w+1)\le j\le t}\]</div>
+不同实现对“窗口大小”是否包含当前位置的约定可能不同，阅读代码时需要核对。</p>
+<h3 id="82-节省计算和缓存">8.2 节省计算和缓存</h3>
+<p>普通因果注意力中，越靠后的位置，需要匹配的历史越多。长度为 <span class="math inline">\(n\)</span> 的序列，总共有约 <span class="math inline">\(n^2/2\)</span> 对匹配。SWA 中，每个位置最多匹配 <span class="math inline">\(w\)</span> 个位置，因此每个头的注意力计算量为：
+<div class="math inline">\[\boxed{O(nwd)}\]</div>
+其中 <span class="math inline">\(d\)</span> 是头维度。**当窗口 <span class="math inline">\(w\)</span> 固定时，计算量随序列长度线性增长。**对于纯 SWA 层，生成时还可以只保留窗口内的 KV，丢弃以后不会再被直接访问的旧 KV。每层缓存规模因此可以限制在：<span class="math inline">\[O(wd)\]</span></p>
+<p>这里省略了批量和 KV 头数。不过，如果实现仍然计算完整的 <span class="math inline">\(n\times n\)</span> 分数矩阵，再加窗口掩码，就没有获得对应的计算节省。需要计算内核实际跳过窗口外的位置。</p>
+<h3 id="83-窗口外的信息是否消失">8.3 窗口外的信息是否消失</h3>
+<p>需要区分<strong>直接访问</strong>和<strong>跨层间接传递</strong>（类似TCN）。假设 <span class="math inline">\(w=3\)</span>：</p>
+<ul>
+<li>第一层中，位置 5 可以读取位置 3、4、5。</li>
+<li>第二层中，位置 5 可以读取第一层位置 3 的表示。</li>
+<li>而第一层位置 3 的表示，已经融合了位置 1、2、3 的信息。</li>
+</ul>
+<p>因此：</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">位置 1 的信息
+      ↓ 第一层：传到位置 3
+位置 3 的表示
+      ↓ 第二层：传到位置 5
+位置 5 的表示
+</code></pre></div>
+<p>在连续 <span class="math inline">\(L\)</span> 层均使用这种窗口、且没有其他跨位置连接的情况下，理论感受野最多覆盖：<span class="math inline">\[\boxed{1+L(w-1)}\]</span>个位置。但<strong>存在传递路径，不代表远处的信息一定能完整保留</strong>。信息需要经过中间位置和多层变换，精确读取远处细节可能更困难。</p>
+<h2 id="9gated-delta-net">9.<strong>Gated Delta Net</strong></h2>
+<p>Gated DeltaNet 的核心是让线性注意力的记忆状态既能“主动遗忘”，又能“根据误差修正已有记忆”。它把两种机制结合起来：（i）Gate（门控）：控制旧记忆保留多少。（ii）Delta Rule（差分更新规则）：比较当前记忆与新信息，只写入需要修正的部分。</p>
+<h3 id="91-线性注意力怎样存储历史">9.1 线性注意力怎样存储历史</h3>
+<p>把历史信息保存在一个矩阵状态 <span class="math inline">\(S_t\)</span> 中。为方便解释，这里采用：<span class="math inline">\[S_t\in\mathbb{R}^{d_v\times d_k}\]</span>。因此，它可以把一个 key 映射成一个 value：<span class="math inline">\[S_tk\approx v\]</span>，最简单的累加式更新为：
+<div class="math inline">\[S_t=S_{t-1}+v_tk_t^\top\]</div>
+读取时：
+<div class="math inline">\[o_t=S_tq_t\]</div>
+这里讨论的是状态更新骨架，省略特征映射、归一化等具体设计；矩阵方向也与前面讲线性注意力时互为转置。<strong>累加更新的问题是：即使某个 key 对应的信息已经存过，新信息仍然继续往上加。</strong> 当关联重复或发生变化时，容易产生叠加和干扰。</p>
+<h3 id="92-deltanet先看记住的内容再修正">9.2 DeltaNet：先看记住的内容，再修正</h3>
+<p>假设当前输入带来一对新关联：<span class="math inline">\[k_t\longrightarrow v_t\]</span>，先用这个 key 读取旧状态：<span class="math inline">\[\widehat v_t=S_{t-1}k_t\]</span>。其中 <span class="math inline">\(\widehat v_t\)</span> 表示“按照当前记忆，这个 key 应该对应什么”。再计算误差：
+<div class="math inline">\[\Delta_t=v_t-\widehat v_t\]</div>
+然后只把误差写回：
+<div class="math inline">\[\boxed{ S_t=S_{t-1} +\beta_t(v_t-S_{t-1}k_t)k_t^\top }\]</div>
+这就是 DeltaNet 的核心更新。其中 <span class="math inline">\(\beta_t\)</span> 控制修正强度：(i)接近 0：基本不修改。(ii)接近 1：更强地修正当前 key 对应的关联。<strong>已经记对的部分，无需反复累加；记错的部分，根据误差纠正。</strong></p>
+<h3 id="93-示例">9.3 示例</h3>
+<p>假设某个 key 代表“某项属性”，它对应的目标数值从 2 变成 5。为简化，设：
+<div class="math inline">\[k_t=1,\quad S_{t-1}=2,\quad v_t=5,\quad\beta_t=1\]</div>
+直接累加会得到：
+<div class="math inline">\[S_t=2+5=7\]</div>
+而 Delta 更新先计算误差：
+<div class="math inline">\[\Delta_t=5-2=3\]</div>
+再修正：
+<div class="math inline">\[S_t=2+3=5\]</div>
+它把旧关联更新成了新关联。这是一维示例。在高维情况下，不同 key 可能相关，因此修正一个关联也可能影响其他关联，不能把状态当作完全独立的字典槽位。</p>
+<h3 id="94-gated-deltanet修正之前先决定遗忘多少">9.4 Gated DeltaNet：修正之前先决定遗忘多少</h3>
+<p>DeltaNet 能针对当前 key 修正记忆，但还需要一种机制，主动衰减已经过时的历史。Gated DeltaNet 引入遗忘门 <span class="math inline">\(\alpha_t\)</span>，先衰减旧状态：
+<div class="math inline">\[\overline S_t=\alpha_tS_{t-1}\]</div>
+再从衰减后的状态读取，计算误差并写回：
+<div class="math inline">\[\boxed{ S_t= \overline S_t +\beta_t(v_t-\overline S_tk_t)k_t^\top }\]</div>
+展开就是：
+<div class="math inline">\[\boxed{ S_t= \alpha_tS_{t-1} +\beta_t \left(v_t-\alpha_tS_{t-1}k_t\right)k_t^\top }\]</div>
+这是原始 Gated DeltaNet 的核心递推式。两个门都依赖当前输入；原始形式中，它们是每个头、每个位置的标量。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">参数</th>
+<th style="text-align:center">控制什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><span class="math inline">\(\alpha_t\)</span></td>
+<td style="text-align:center">旧状态保留多少</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="math inline">\(\beta_t\)</span></td>
+<td style="text-align:center">当前关联修正多少</td>
+</tr>
+</tbody>
+</table>
+<p>注意：<strong>误差是相对于衰减后的状态计算的</strong>，因此误差项里也有 <span class="math inline">\(\alpha_t\)</span>。</p>
+<p>所以完整过程是：</p>
+<div class="code-block"><div class="code-toolbar"><span>tex</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-tex">                                      旧记忆
+                                        ↓ α：保留多少
+                                      衰减后的记忆
+                                        ↓ 用当前 K 读取
+                                      已有预测 ──与新 V 比较──→ 误差
+                                                                  ↓ β：修正多少
+                                                             写回记忆
+                                                                  ↓
+                                                             用 Q 读取输出
+</code></pre></div>
+</div>
+    </article>
+  </main>
+    <aside class="reading-sidebar toc-sidebar" aria-label="文章目录">
+      <details id="outline" class="sidebar-panel" open hidden><summary>文章目录</summary><nav aria-label="文章目录"></nav></details>
+    </aside>
+  </div>
+</body>
+</html>
