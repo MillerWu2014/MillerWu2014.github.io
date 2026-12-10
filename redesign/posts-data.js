@@ -15,6 +15,39 @@ window.BLOG_POSTS = [
     "url": "articles/2026-11-25-TimeFold%E5%9C%A8%E6%9C%BA%E4%BD%8D%E5%88%86%E9%85%8D%E7%B3%BB%E7%BB%9F%E4%B8%AD%E7%9A%84%E5%BA%94%E7%94%A8.html"
   },
   {
+    "title": "使用vibe coding的经验和问题",
+    "type": "随想",
+    "series": "",
+    "description": "最近在很多项目中都使用了cursor/codex这类code agent，最开始使用是在2025年的10月份，深度使用是在26年2月份开在始。这使用过程中也感受到了code agent的能力提升的非常明显。通过这些时间的时间，对如何使用好它，如何与它协作也有了一些思考。下面主要从…",
+    "date": "2026-10-05",
+    "categories": [
+      "思考"
+    ],
+    "tags": [
+      "Vibe Coding",
+      "Code Agent",
+      "软件工程"
+    ],
+    "url": "articles/2026-10-05-%E4%BD%BF%E7%94%A8vibe%20coding%E7%9A%84%E7%BB%8F%E9%AA%8C%E5%92%8C%E9%97%AE%E9%A2%98.html"
+  },
+  {
+    "title": "SFT过程的工程总结：数据质量、推理样本与数据编排",
+    "type": "工程实践",
+    "series": "",
+    "description": "从领域微调实践出发，讨论数据质量、推理样本设计与数据编排，并梳理如何通过可追溯的数据流程和独立评测验证改进。",
+    "date": "2026-08-25",
+    "categories": [
+      "大模型"
+    ],
+    "tags": [
+      "SFT",
+      "数据工程",
+      "模型微调",
+      "推理样本"
+    ],
+    "url": "articles/2026-08-25-SFT%E8%BF%87%E7%A8%8B%E7%9A%84%E5%B7%A5%E7%A8%8B%E6%80%BB%E7%BB%93.html"
+  },
+  {
     "title": "后训练强化学习算法教程：整体大纲与技术演进路线",
     "type": "专题",
     "series": "LLM后训练的强化学习(RL)系列",

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>使用vibe coding的经验和问题 · Miller Wu</title>
+  <link rel="stylesheet" href="../style.css?v=e0522a4aa7d1">
+  <link rel="stylesheet" href="../reader.css?v=d5e06d7df629">
+  <script src="../reader.js?v=85a6a9b7afa7" defer></script>
+  <script src="../header.js?v=293284986ded" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">MILLER WU <span>/ NOTES</span></a>
+    <nav aria-label="主导航"><a href=".././">HOME</a><a href="../categories.html">CATEGORIES</a><a href="../archives.html">ARCHIVES</a><a href="../topics.html">TOPICS</a><a href="../tags.html">TAGS</a><a href="../about.html">ABOUT</a><form class="nav-search" role="search" action=".././#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
+  </header>
+  <div class="reading-layout">
+    <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
+      <details class="sidebar-panel" open>
+        <summary>分类文章</summary>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>思考</h2><a href="2026-11-25-TimeFold%E5%9C%A8%E6%9C%BA%E4%BD%8D%E5%88%86%E9%85%8D%E7%B3%BB%E7%BB%9F%E4%B8%AD%E7%9A%84%E5%BA%94%E7%94%A8.html">TimeFold在机位分配系统中的应用</a><a href="2026-10-05-%E4%BD%BF%E7%94%A8vibe%20coding%E7%9A%84%E7%BB%8F%E9%AA%8C%E5%92%8C%E9%97%AE%E9%A2%98.html" aria-current="page">使用vibe coding的经验和问题</a><a href="2020-05-28-WWDC%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0%E4%B8%8E%E4%BA%A7%E5%93%81%E8%AE%BE%E8%AE%A1%E7%AC%94%E8%AE%B0.html">[WWDC]机器学习与产品设计笔记</a><a href="2020-01-20-%E6%94%B9%E5%96%84%E4%BB%8A%E4%BA%95%E6%AD%A3%E6%98%8E%E8%AF%BB%E4%B9%A6%E7%AC%94%E8%AE%B0.html">改善(今井正明)读书笔记</a><a href="2019-10-21-%E7%94%9F%E5%91%BD%E5%BD%A2%E6%80%81%E7%9A%84%E6%80%9D%E8%80%83.html">生命形态的思考</a><a href="2019-04-11-%E5%A4%9A%E7%BA%A7%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96%E7%9A%84%E8%A7%84%E5%88%92%E9%97%AE%E9%A2%98%E7%AE%80%E5%8C%96-Python%E9%A2%84%E6%BC%94.html">多级网络优化的规划问题简化-Python预演</a><a href="2017-07-09-%E8%9D%99%E8%9D%A0%E4%BE%A0%E5%89%8D%E4%BC%A0%E9%BB%91%E6%9A%97%E9%AA%91%E5%A3%AB%E8%A7%82%E5%90%8E%E6%84%9F.html">蝙蝠侠前传黑暗骑士观后感</a></section></nav>
+      </details>
+    </aside>
+    <main class="reader">
+    <div class="article-topbar">
+      <a class="jump" href="../#writing">← 文章索引</a>
+      <div class="markdown-actions" aria-label="Markdown 操作">
+        <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
+        <a id="download-markdown" href="../assets/markdown/2026-10-05-%E4%BD%BF%E7%94%A8vibe%20coding%E7%9A%84%E7%BB%8F%E9%AA%8C%E5%92%8C%E9%97%AE%E9%A2%98.md" download="2026-10-05-使用vibe coding的经验和问题.md">下载 Markdown ↓</a>
+      </div>
+    </div>
+    <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
+    <p id="status" role="status" hidden></p>
+    <article>
+      <header>
+        <p class="count"><time datetime="2026-10-05">2026-10-05</time></p>
+        <h1>使用vibe coding的经验和问题</h1>
+      </header>
+      <div class="prose" id="body"><p>最近在很多项目中都使用了cursor/codex这类code agent，最开始使用是在2025年的10月份，深度使用是在26年2月份开在始。这使用过程中也感受到了code agent的能力提升的非常明显。通过这些时间的时间，对如何使用好它，如何与它协作也有了一些思考。下面主要从几个方面进行分享。</p>
+<h2 id="1人是architectagent是worker">1.人是Architect，Agent是Worker</h2>
+<p>在当前的协作模式下，人仍然需要承担目标定义、方案决策和结果验收的责任。Agent 可以辅助分析需求、比较方案、编写代码和排查问题，但这些工作需要建立在明确的业务目标与工程约束之上。</p>
+<p>当前的模式我认为还是以人为主，人依然是设计者、规划者、验收者等。Agent在某些方面能力是很强，但首先需要人的idea，并与人确认。整个过程是“人在环路”的模式，是人的思想在驱动整个设计和方案。</p>
+<h2 id="2如何更好的使用code-agent">2.如何更好的使用code agent</h2>
+<p>首先说下前提，我主要分享的是对于企业级的产品/系统开发场景，不讨论对于个人工具或产品的开发场景。我认为这两个场景使用code agent的差异还是很大。因此，基于企业级产品或系统开发code agent使用我认为是需要一定能力和方法才能掌控。</p>
+<blockquote>
+<p>对于个人工具或产品，功能可能没有过于复杂，内部的数据流设计可能相对简单，业务约束相对较少。总体来说，大部分情况下复杂度不及企业的产品。</p>
+<p>对于企业产品，功能较多，业务流程复杂，数据流可能非常复杂，特别是生产环境系的数据流，受到不同数据之间相互约束，数据流约束，会导致产品/系统的复杂度高一些。特别生产环境下的数据流，比如一个机位占用的开始和结束如何取值，该机位占位的航班是国内/国际/混合？如果是一个拖曳任务？这些数据缺失时怎么办？数据更新不及时怎么办？这些数据之间的逻辑是什么？类似这样的情况非常多。</p>
+</blockquote>
+<h3 id="21-产品设计要求更高">2.1 产品设计要求更高</h3>
+<p><strong>要求更高</strong>主要表现在对应用场景的说明、产品中的核心流程设计、异常情况下如何处理、极端情况覆盖等等。虽然这些AI可以默认实现，但是它给你的不一定满足你的要求，这样反复确认的过程可能会非常耗时，而且与你预期的流程有偏差，整个“拉扯”的过程可能很长。</p>
+<p>因此，产品设计中的需求定义、场景定义要更准确。细节设计更重要，交互细节、异常状态、反馈节奏和信息层级，需要产品与交互设计去兜底，否则很容易变成“看起来能用、用起来别扭”的玩具。产品高频迭代更重要，想法变现变快后，很容易加功能，导致界面膨胀、主线模糊，产品设计需要更果断地做减法，保住核心流程。边界设计更重要，Agent容易忽略边界条件、数据一致性、安全隐患和后续维护成本。</p>
+<h3 id="22-技术方案是agent实现的护栏">2.2 技术方案是Agent实现的护栏</h3>
+<p>在 Vibe Coding 模式下，技术方案更重要了，技术方案决定 AI 能不能写对、写稳的前置。AI 写代码的速度越快，没有清晰技术方案带来的失控成本就越高。无论是对于个人工具还是企业生产级产品，技术方案都变得非常重要了。方案里面包括的技术选型、数据库设计、数据流设计、流程设计、状态流转、模块化设计、迭代过程、如何验收等等。</p>
+<ol>
+<li><strong>数据层面</strong></li>
+</ol>
+<p>在Vibe Coding 模式，数据层面包括两部分：底层数据库设计和过程中的数据记录。数据库设计如果不统一，会造成数据混乱、一致性差、边界模糊等，这些都是Vibe Coding下经常会遇到的问题。过程中的数据记录缺失，在出现问题时复盘和回溯是很难的，而且Vibe Coding会增强回溯或复盘的能力，对研发过程中的问题定位会打来极大的帮助。</p>
+<ol start="2">
+<li><strong>流程设计</strong></li>
+</ol>
+<p>流程中其实复杂的是数据流，它复杂在于融合了业务意义，数据在什么时候产生、产生后的下一步执行操作、操作后的状态、异常情况下如何处理、数据的边界或范围是什么等等。Agent大概率是不理解你所处生产环境下这些数据的意义，因此提前标准化是非常关键的，相当于约束Agent的自由发挥，必须保持流程不能变更。</p>
+<ol start="3">
+<li><strong>模块化</strong></li>
+</ol>
+<p>模块化是Vibe Coding 模式下容易忽视的部分。在技术方案阶段，很多部分能解耦的尽可能解耦，特别是对于大型复杂系统来说，对于后续的任务划分和Agent的实现都会有好处，可更关注细节模块的输入输出、功能和性能。在实现阶段，工程结构划分、模块之间的约定等，这些都是在为Agent定边界和基础。特别是在问题修改过程中，可以固化某些模块只修改某个部分，避免牵一发而动全身的情况。</p>
+<h3 id="23-主线为主逐步迭代">2.3 主线为主，逐步迭代</h3>
+<p>在实现过程中，注重核心主线/流程的逻辑，防止边界和范围的溢出。从主线逐渐向外扩展和深入，采用小步迭代的方式进行，避免无法收敛和过程失控。某些边缘的功能不一定马上实现或优化，这些可以通过TODO的形式进行记录即可。小步迭代的关键并不是每次少写几行代码，而是每次改动都有明确的目标和可判断的结果。一个适合交给 Agent 的任务，至少应包含：</p>
+<ol>
+<li>本次需要解决的问题；</li>
+<li>允许修改的范围和必须保留的约束；</li>
+<li>能证明任务完成的验收条件。</li>
+</ol>
+<h3 id="24-尽可能形成规范">2.4 尽可能形成规范</h3>
+<p>当在Vibe Coding 过程中，某些方案或边界等信息都完全确定了，尽可能的形成规范或约束要求。后续在实现过程中要严格保持。目的是为了缩小边界，使得整个过程能收敛，代码改动范围缩小等。</p>
+<h3 id="25-定时进行文档维护">2.5 定时进行文档维护</h3>
+<p>Vibe Coding 模式下，文档更新非常关键：一是避免实现和文档未对齐，出现了冲突，Agent可能回退到；二是避免Agent理解出现偏差，引入新的问题；三是，Agent不用每次去review代码去想了解你的思路或实现过程，这样浪费时间和Token。文档成为你与Agent之间的约定，我一般至少有以下文档：</p>
+<ol>
+<li>技术方案，当技术方案进行了修改一定要进行更新，可以让Agent随时可查阅。</li>
+<li>某些规范文档，比如数据侧规范。后续指导Agent始终保持规范要求，避免过程中混乱。</li>
+<li>TODO文档，将一些待边缘性功能、扩展性功能、待优化、逻辑补充等不影响主流程的进行记录，后续再进行实现。</li>
+<li>数据库设计，该文档非常重要，Agent在此基础之上去理解和实现，过程能更加的受控。</li>
+</ol>
+<h2 id="3过程难以掌控">3.过程难以掌控</h2>
+<p>Vibe coding 失控，核心原因在于它擅长“快速生成能跑的片段”，却缺乏全局架构和长期上下文记忆，导致改着改着就变成“越修越乱、没人看懂”的黑盒。对于大型系统或产品，通过Agent开发的确难以掌控，特别是越积累会越多，直到无法掌控。造成的问题：</p>
+<ol>
+<li>Agent大量生产代码，人难以介入修改，只能靠Agent进行代码的修改和问题的解决。</li>
+<li>随着功能增多、代码量增，难以对工程进行瘦身等。可能导致更多的新问题，且解决成本可能增高。</li>
+<li>修复不断叠加补丁，旧逻辑没有及时清理，一致性如何保证。</li>
+<li>边界范围、极端场景等难以分析和结果验证。</li>
+</ol>
+<p>对于复杂系统，定期整理重复逻辑、清理失效代码和调整模块边界，应当成为正常迭代的一部分。否则，短期的生成效率可能逐渐转化为长期的维护负担。</p>
+<h2 id="4安全风险高">4.安全风险高</h2>
+<p>使用 Agent 时，容易把注意力放在功能完成度上，而忽略密钥管理、权限校验、输入处理、依赖风险和数据操作范围。这些问题不能仅靠提示 Agent“注意安全”来解决。更有效的做法，是把安全要求转化为具体机制：密钥通过配置注入，权限在服务端统一校验，数据库访问采用参数化查询，高风险操作具备明确范围、审计记录和恢复路径。Agent 的执行权限也应与任务匹配。读取代码、修改文件、执行迁移和操作生产数据，其影响不同，需要设置相应的权限边界与检查方式。</p>
+<h2 id="5思路比实际实现更重要">5.思路比实际实现更重要</h2>
+<p>使用 Code Agent 后，我越来越明显地感受到：实现速度提高了，但真正值得解决的问题、合理的业务抽象、数据建模和清晰的设计思路，仍然需要人来判断。</p>
+<p>这里的“思路”，不是一个模糊的想法，而是对问题的完整理解：为什么要做，关键问题是什么，受到哪些约束，方案为什么成立，以及如何验证它有效。思路越清晰，Agent 的实现越容易收敛；思路存在偏差，快速生成的代码也可能让错误更快扩散。</p>
+<p>因此，使用 Agent 时，值得投入更多精力的，是梳理因果关系、比较方案和明确取舍。<strong>实现越容易，越需要谨慎地决定实现什么。</strong> Code Agent 放大了执行能力，也让问题定义、针对问题建模、设计判断的质量，对最终结果产生更大的影响。</p>
+</div>
+    </article>
+  </main>
+    <aside class="reading-sidebar toc-sidebar" aria-label="文章目录">
+      <details id="outline" class="sidebar-panel" open hidden><summary>文章目录</summary><nav aria-label="文章目录"></nav></details>
+    </aside>
+  </div>
+</body>
+</html>

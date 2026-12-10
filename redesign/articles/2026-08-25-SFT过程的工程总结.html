@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SFT过程的工程总结：数据质量、推理样本与数据编排 · Miller Wu</title>
+  <link rel="stylesheet" href="../style.css?v=e0522a4aa7d1">
+  <link rel="stylesheet" href="../reader.css?v=d5e06d7df629">
+  <script src="../reader.js?v=85a6a9b7afa7" defer></script>
+  <script src="../header.js?v=293284986ded" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">MILLER WU <span>/ NOTES</span></a>
+    <nav aria-label="主导航"><a href=".././">HOME</a><a href="../categories.html">CATEGORIES</a><a href="../archives.html">ARCHIVES</a><a href="../topics.html">TOPICS</a><a href="../tags.html">TAGS</a><a href="../about.html">ABOUT</a><form class="nav-search" role="search" action=".././#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
+  </header>
+  <div class="reading-layout">
+    <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
+      <details class="sidebar-panel" open>
+        <summary>分类文章</summary>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>大模型</h2><a href="2026-08-25-SFT%E8%BF%87%E7%A8%8B%E7%9A%84%E5%B7%A5%E7%A8%8B%E6%80%BB%E7%BB%93.html" aria-current="page">SFT过程的工程总结：数据质量、推理样本与数据编排</a></section></nav>
+      </details>
+    </aside>
+    <main class="reader">
+    <div class="article-topbar">
+      <a class="jump" href="../#writing">← 文章索引</a>
+      <div class="markdown-actions" aria-label="Markdown 操作">
+        <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
+        <a id="download-markdown" href="../assets/markdown/2026-08-25-SFT%E8%BF%87%E7%A8%8B%E7%9A%84%E5%B7%A5%E7%A8%8B%E6%80%BB%E7%BB%93.md" download="2026-08-25-SFT过程的工程总结.md">下载 Markdown ↓</a>
+      </div>
+    </div>
+    <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
+    <p id="status" role="status" hidden></p>
+    <article>
+      <header>
+        <p class="count"><time datetime="2026-08-25">2026-08-25</time></p>
+        <h1>SFT过程的工程总结：数据质量、推理样本与数据编排</h1>
+      </header>
+      <div class="prose" id="body"><p>在领域模型的监督微调（Supervised Fine-Tuning，SFT）过程中，我逐渐感受到：数据准备并不是训练之前的一次性工作，而是贯穿样本构建、训练组织和效果验证的核心工程。</p>
+<p>这篇文章整理了数据质量、开源模型输出的思考过程，以及数据编排方面的观察，并保留四段原始输出样本与一个可复用模板，结合具体文本分析其工程价值。在这些观察基础上，我也补充了一些工程建议。原始记录没有提供完整的训练配置、对照实验和效果指标，因此本文侧重方法与问题分析，相关建议仍需要在具体任务中验证。</p>
+<h2 id="一数据质量优先于简单扩充规模">一、数据质量优先于简单扩充规模</h2>
+<p>数据质量直接影响模型能够学到什么。对于领域微调，问题不仅是答案是否正确，还包括问题是否清楚、术语是否一致、条件是否完整，以及回答是否符合实际业务边界。</p>
+<p>我的数据准备工作主要围绕三个方向展开：过滤低质量样本，扩展 instruction/output 的表达，以及增加推理方式和多轮对话的覆盖。</p>
+<h3 id="1-扩写要增加任务覆盖">1. 扩写要增加任务覆盖</h3>
+<p>同一个问题可以有多种问法，但如果只是替换措辞，数据量增加了，任务覆盖未必增加。更有价值的扩展，是改变输入条件、用户意图或输出要求，让模型接触不同的业务情境。</p>
+<p>例如，围绕航空器进出港流程，可以分别构建流程说明、节点对比、异常解释和多轮澄清等任务。多轮对话也应体现信息的逐步补充，以及前后条件的变化，避免把几个互不相关的问题简单拼接起来。</p>
+<p>扩写之后仍然需要校验。生成模型可能在改写过程中增加未经确认的细节，或者改变原有条件。因此，扩写应保留原始样本标识，并能追踪生成方式和审核结果。</p>
+<h3 id="2-精确数值需要明确的知识来源">2. 精确数值需要明确的知识来源</h3>
+<p>领域数据中的标准数值、阈值和时限，需要格外谨慎。模型即使在训练中见过相关数字，也不能据此保证推理时总能准确复现，更不能自动识别标准的版本和适用条件。</p>
+<p>在工程设计上，我更倾向于区分两类目标：通过 SFT 学习领域表达、任务处理方式和回答规范；通过检索或工具提供需要精确引用、持续更新的事实。</p>
+<p>对于标准类问题，检索结果还应包含来源、版本和适用范围。数字本身正确，只是回答正确的一个条件。</p>
+<h2 id="二开源模型思考过程原始样本与分析">二、开源模型思考过程：原始样本与分析</h2>
+<p>原文使用两个问题观察模型输出：航空器进出港流程，以及本体 TTL 文件如何接入 Agent。下面保留四段完整样本及原文抽取的模板，便于对照分析。</p>
+<p>以下代码块是模型生成的原始文本，不是经过审核的领域规范或推荐实现；其中的术语、工具选型和判断仍可能存在问题。模型名称沿用原笔记标记，原文未记录完整版本、提示词与采样参数，因此这里比较的是具体样本，不能据此概括整个模型系列。可见的思考文本也不能单独证明内部计算过程。</p>
+<h3 id="21-qwen航空器进出港流程">2.1 Qwen：航空器进出港流程</h3>
+<blockquote>
+<p>问题：航空器进港和出港流程是什么？有哪些关键的时间节点？</p>
+</blockquote>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">Here&#39;s a thinking process that leads to the suggested answer:
+
+1.Deconstruct the Request:
+
+Topic: Aircraft arrival (inbound) and departure (outbound) processes (航空器进港和出港流程).
+Specific Question: What are the key time nodes/milestones? (有哪些关键的时间节点？).
+Target Audience: Likely someone interested in aviation operations, logistics, or general knowledge. The tone should be professional yet accessible.
+
+2.Initial Brainstorming &amp; Categorization:
+
+Aviation processes are complex and involve multiple stakeholders: Airlines, Air Traffic Control (ATC), Ground Handling, Airport Operations, Passengers/Cargo.
+I need to split the answer into two main parts: Arrival (Inbound) and Departure (Outbound).
+For each part, I need to outline the flow (steps) and then highlight the time nodes (ETD, ETA, ATOT, etc.).
+There&#39;s also a &quot;Turnaround&quot; concept that bridges arrival and departure for the same aircraft.
+
+3.Drafting - Part 1: Departure Process (Outbound/出港):
+
+Pre-flight: Flight planning, fueling, loading cargo/passengers, maintenance check.
+Ground Handling: Pushback, taxiing.
+Air Traffic Control: Takeoff clearance.
+Key Time Nodes:
+ETD (Estimated Time of Departure) - Scheduled.
+ATD (Actual Time of Departure).
+Block Out (Pushback time).
+Wheels Up (Takeoff time).
+
+4.Drafting - Part 2: Arrival Process (Inbound/进港):
+
+Approach: Descent, landing clearance.
+Ground Handling: Taxi to gate, push-in, deplaning, baggage handling, refueling/prep for next flight.
+Key Time Nodes:
+ETA (Estimated Time of Arrival).
+ATA (Actual Time of Arrival) - Landing time? Or Gate arrival? Usually landing is &quot;Wheels Down&quot;.
+ATOT (Actual Time on Ground/Block In).
+Wheels Down.
+
+5.Refining the Time Nodes (Crucial Step):
+
+Aviation terminology can be tricky. I need to ensure accuracy regarding standard IATA/ICAO definitions.
+Departure:
+EOBT (Estimated Off-Block Time): When the plane is expected to move from the gate.
+TOBT (Target Off-Block Time): The time the airline tells ATC they will be ready.
+ATOT/ATD: Actual Takeoff or Block Out. Let&#39;s use standard terms: Off-block Time (OBT) and Wheels Up.
+Arrival:
+EOBT (for arrival context, usually ETA).
+TOBT (Target On-Block Time - when they expect to park).
+ATOT/ATA: Actual Landing or Block In. Let&#39;s use: Wheels Down and On-block Time.
+Wait, let&#39;s simplify for general understanding while keeping technical accuracy. I will group them into &quot;Scheduled,&quot; &quot;Actual,&quot; and &quot;Operational&quot; times.
+
+6.Structuring the Response:
+
+Introduction: Briefly define the scope (Aircraft + Ground + ATC).
+Section 1: Departure Process (出港流程): Step-by-step from check-in to takeoff. List key time nodes here.
+Section 2: Arrival Process (进港流程): Step-by-step from landing to deplaning. List key time nodes here.
+Section 3: Key Time Nodes Summary (Key Metrics Table): A clear comparison table is best for &quot;Time Nodes.&quot; Define acronyms like ETD, ETA, ATD, ATA, OBT, etc.
+Section 4: Influencing Factors: Why do times change? (Weather, ATC, Maintenance).
+Conclusion: Summary of importance.
+
+7.Fleshing out the Content (Self-Correction/Detailing):
+
+Departure: Check-in -&gt; Boarding -&gt; Pushback -&gt; Taxi -&gt; Takeoff. Mention &quot;Block Time&quot; (Gate to Gate).
+Arrival: Landing -&gt; Taxi -&gt; Parking -&gt; Deplaning -&gt; Baggage.
+Time Nodes: Need to distinguish between &quot;Scheduled&quot; and &quot;Actual.&quot;
+ETD/ETA: Scheduled.
+ATD/ATA: Actual (often used for landing/takeoff).
+OBT/AOBT: Off-Block / On-Block (Gate movement). This is critical for ground ops.
+Turnaround: Mention the &quot;Ground Turnaround&quot; time (Aircraft on Ground - AOG).
+
+8.Drafting the Content (in Chinese):
+
+Use professional terminology (e.g., 廊桥，滑出，起飞，落地，过站).
+Ensure clarity between &quot;Wheels Up/Down&quot; and &quot;Gate In/Out.&quot;
+Add a section on &quot;Flight Plan vs. Actual Flight.&quot;
+
+9.Review against Constraints:
+
+Did I cover both arrival and departure? Yes.
+Did I list key time nodes? Yes.
+Is it clear? Need to make sure the distinction between ATC times and Airline times is clear but not overly confusing.
+
+10.Final Polish: (Mental check of specific terms)
+
+EOBT/TOBT: Important for slot management in busy airports. I should mention them as they are critical for modern operations.
+Block Time: The total time the aircraft is under airline control (gate to gate).
+Flight Time: Airborne only.
+(Self-Correction during drafting): Keep it structured. Use bolding and bullet points. Make sure the distinction between &quot;Scheduled&quot; (计划) and &quot;Actual&quot; (实际) is clear in every section.
+
+Final Output Generation (Proceed to generate response based on these thoughts).
+</code></pre></div>
+<p>这段样本呈现了较明确的组织结构：问题解构、内容发散、分段起草、关键概念检查、输出结构设计，以及对照原始问题复核。</p>
+<p>值得注意的是，样本先识别了主题、具体问题和目标受众，再决定内容范围与表达方式。它还主动引入连接进港与出港的过站概念，尝试把两个独立流程组织成完整的业务链路。这些行为对领域训练样本的设计有参考价值：回答不仅需要列出知识，还需要建立知识之间的关系。</p>
+<p>但样本的“自我检查”并未保证术语正确。代码块中，部分时间缩写被赋予不同解释，预估与计划、起降与机位移动等口径也存在混用。构建训练集时，必须独立审核这些内容；不能因为文本包含纠错语句，就直接把它视为高质量样本。</p>
+<h3 id="22-从样本中抽取-think-模板">2.2 从样本中抽取 think 模板</h3>
+<p>原文将上述组织方式抽取为以下模板：</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">## Deconstruct the Request
+- Topic:
+- Specific Question:
+- Audience/Context:
+
+## Initial Brainstorm
+（自由发散，不限格式）
+
+## Categorization &amp; Structure Plan
+（决定输出结构，解释为什么这样组织）
+
+## Drafting（逐段起草）
+（过程中允许出现&quot;Wait...&quot;、&quot;Actually...&quot;等纠错信号）
+
+## Refining（针对关键点深化）
+（术语校验、细节补充、Crucial Step 标注）
+
+## Review against Constraints
+（逐条对照原始问题检查）
+
+## Final Polish
+（语气、格式、长度的最后调整）
+</code></pre></div>
+<p>这个模板的价值是把任务处理中的检查点显式化：理解问题、确定组织方式、关注关键细节，并检查回答是否满足原始约束。</p>
+<p>实际使用时，可以将它作为样本构建和审核的参考，按任务复杂度裁剪。简单问题不必机械执行所有阶段，也不必人为添加 “Wait...” 或 “Actually...” 等纠错词。应保留的是有依据的判断和修正，而不是固定的表面措辞。</p>
+<p>原文将这一结构类比为 CoT/ReAct。更准确地说，这些样本展示了分步展开与自我检查；若没有外部行动及环境反馈，尚不能仅凭文本将其认定为完整的 ReAct 过程。</p>
+<h3 id="23-qwen本体-ttl-文件如何接入-agent">2.3 Qwen：本体 TTL 文件如何接入 Agent</h3>
+<blockquote>
+<p>问题：对于已构建的本体 TTL 文件，如何接入 Agent 支持推理？</p>
+<p>原始提问含“后到本体”的歧义，下面保留模型针对该表述的解释过程。</p>
+</blockquote>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">Here&#39;s a thinking process that leads to the suggested answer:
+
+Analyze the User&#39;s Request:
+
+Core Question: How to &quot;hang&quot; (integrate/attach) a post-ontology TTL file onto an Agent for reasoning?
+Key Terms:
+&quot;后到本体&quot; (Post-ontology / Post-hoc Ontology): This is slightly ambiguous. It likely refers to an ontology generated after some process, or perhaps it&#39;s a typo for &quot;知识图谱&quot; (Knowledge Graph) or simply &quot;Ontology&quot;. Given the context of &quot;TTL file&quot;, it definitely means an OWL/RDF ontology serialized in Turtle format.
+&quot;TTL 文件&quot;: Turtle syntax for RDF/OWL data.
+&quot;外挂到 Agent&quot;: Integrate into an AI Agent (LLM-based).
+&quot;推理&quot; (Reasoning): Using the knowledge to answer questions or make decisions.
+Goal: Provide a technical guide on how to use an ontology file (TTL) within an LLM Agent architecture for reasoning tasks.
+
+Clarify Terminology &amp; Context:
+
+&quot;后到本体&quot; isn&#39;t standard terminology. I need to interpret it as &quot;Knowledge Graph / Ontology stored in TTL&quot;. It might mean a domain-specific ontology built after data collection, or simply an existing ontology used for RAG (Retrieval-Augmented Generation).
+The core challenge is bridging the gap between structured knowledge (TTL/RDF) and unstructured LLM reasoning.
+
+Determine the Technical Approaches:
+How do we actually use a TTL file with an Agent? There are several patterns:
+
+Pattern A: RAG (Retrieval-Augmented Generation). Convert TTL to text chunks, store in vector DB, retrieve relevant triples/subgraphs before prompting.
+Pattern B: GraphRAG. Use graph traversal algorithms to find relationships, then feed the subgraph to the LLM.
+Pattern C: Schema/Constraint Injection. Feed the ontology structure (classes, properties) as system instructions to constrain generation or classification.
+Pattern D: Formal Reasoning (OLP/Datalog). Use a dedicated reasoner (like HermiT, Pellet) to pre-compute facts, then feed results to LLM. (Less common for &quot;Agent&quot; in the generative sense, but valid).
+Pattern E: Tool/Function Calling. Treat the ontology as a database queryable via SPARQL.
+
+Structure the Answer:
+A good technical answer should be structured logically:
+
+Clarification: Briefly address &quot;Post-ontology&quot; (assume it means Domain Ontology in TTL).
+Core Architecture: Explain where the TTL fits in the Agent loop.
+Implementation Steps: Step-by-step guide (Parsing, Storage, Retrieval, Integration).
+Key Strategies/Patterns: RAG vs. GraphRAG vs. SPARQL.
+Code Example: Python snippet using rdflib and LangChain/LlamaIndex.
+Challenges &amp; Best Practices: Performance, hallucination, context window limits.
+
+Drafting the Content (Iterative refinement):
+
+Intro: Acknowledge TTL is RDF/OWL. Explain that Agents need to understand this structured data.
+Step 1: Parsing. Need rdflib or similar to load TTL.
+Step 2: Storage. Vector DB (for text chunks) vs. Graph DB (Neo4j, Nebula). This is crucial. If it&#39;s for reasoning, a Graph DB is better than just vectors because relationships matter.
+Step 3: Retrieval. How to get the right data? SPARQL queries or Vector Search on entity descriptions.
+Step 4: Integration with Agent. LangChain/LlamaIndex tools.
+Reasoning Logic: LLMs aren&#39;t logic engines. We need to guide them. &quot;Think step by step&quot; using the graph structure.
+
+Refining the &quot;Post-ontology&quot; term:
+I suspect the user might mean &quot;Ontology generated via Post-hoc analysis&quot; or simply &quot;A specific ontology file&quot;. I will treat it as a standard Knowledge Graph/Ontology in TTL format to avoid confusion, but mention that the source doesn&#39;t matter for integration.
+
+Developing the Code Example:
+
+Use Python.
+Library: rdflib (for loading), langchain-community (for tools).
+Show how to create a SPARQL tool or a Graph RAG retriever. Let&#39;s go with a hybrid approach: Load TTL -&gt; Convert to Subgraph -&gt; Pass to LLM.
+Addressing &quot;Reasoning&quot; specifically:
+Standard RAG is retrieval + generation. True reasoning requires connecting dots. I need to emphasize GraphRAG or SPARQL-based Tool Use. The Agent shouldn&#39;t just read triples; it should traverse them.
+
+Self-Correction/Edge Cases:
+
+Problem: TTL files can be huge.
+Solution: Indexing, chunking by entity.
+Problem: LLM hallucinates relationships not in the graph.
+Solution: Explicitly state &quot;Only use provided knowledge&quot; or use a formal reasoner for validation.
+Final Polish: Ensure clear headings, bullet points, and code blocks. Make sure the tone is professional and technical. (Translating thoughts to Chinese as requested).
+
+(Self-Correction during drafting): Wait, &quot;后到本体&quot; might be a specific term in some niche field? A quick mental check suggests it&#39;s likely not standard. It sounds like &quot;Post-ontology&quot; which could mean an ontology derived after data ingestion (e.g., from unstructured text). I will assume the user has a TTL file ready and wants to know how to plug it into an Agent. I will focus on the integration mechanism.
+
+Plan:
+
+Concept Clarification: Define what &quot;TTL + Agent&quot; means (KG-RAG / Graph Reasoning).
+Architecture Design: Show the flow (File -&gt; Parser -&gt; Storage -&gt; Retrieval -&gt; LLM).
+Implementation Methods:
+Method 1: SPARQL Tool (Query DB).
+Method 2: Vector/Graph RAG (Embedding + Traversal).
+Method 3: Schema Injection (System Prompt).
+Code Demo: Python with rdflib and LangChain.
+Optimization Tips: Context window, reasoning steps, accuracy.
+Let&#39;s write the response based on this plan.cw
+</code></pre></div>
+<p>这段样本的特点是先处理术语歧义，再展开候选方案，最后组织架构、实现步骤和边界问题。它没有直接把问题收缩为某个框架的使用，而是尝试解释结构化知识如何参与 Agent 的工作流程。</p>
+<p>对样本设计而言，有两个细节值得保留。第一，术语不清晰时，应说明采用了什么解释；如果不同解释会改变方案，还需要进一步澄清。第二，技术方案需要体现数据如何流动、工具如何被调用，以及结果如何参与回答，而不只是罗列技术名称。</p>
+<p>同时，原始文本中的 RAG、GraphRAG、查询工具和形式推理器并不是完全互斥的方案，它们可以在不同环节组合使用。图数据库也不能自动保证推理正确。整理训练样本时，需要把“候选方案的发散”进一步转化为有条件、有依据的选择。</p>
+<h3 id="24-gemma航空器进出港流程">2.4 Gemma：航空器进出港流程</h3>
+<p>原文将下面这组样本标记为 Gemma4-26b-A4b。</p>
+<blockquote>
+<p>问题：航空器进港和出港流程是什么？有哪些关键的时间节点？</p>
+</blockquote>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">Aircraft arrival (inbound/进港) and departure (outbound/出港) processes.
+What are the steps? What are the key time nodes (milestones)?
+Aviation enthusiasts, students, or someone interested in airport operations. The tone should be professional, structured, and clear.
+
+ **Part 1: Aircraft Arrival Process (进港流程)**
+    *Phase 1: Approach &amp; Landing.* Air Traffic Control (ATC) guidance $\rightarrow$ Landing $\rightarrow$ Taxiing.
+    *Phase 2: Gate/Stand Arrival.* Marshalling/VDGS $\rightarrow$ Engine shutdown $\rightarrow$ Chocks on.
+    *Phase 3: Ground Handling (The &quot;Turnaround&quot; starts).* Passenger deplaning $\rightarrow$ Baggage unloading $\rightarrow$ Catering/Cleaning/Refueling/Maintenance.
+    *Phase 4: Transition.* Ready for next flight.
+
+**Part 2: Aircraft Departure Process (出港流程)**
+    *Phase 1: Pre-flight Preparation.* Flight plan filing $\rightarrow$ Fueling $\rightarrow$ Catering $\rightarrow$ Cleaning $\rightarrow$ Loading baggage/cargo.
+    *Phase 2: Boarding &amp; Pushback.* Passenger boarding $\rightarrow$ Doors closed $\rightarrow$ Pushback $\rightarrow$ Engine start.
+    *Phase 3: Taxi &amp; Takeoff.* Taxi to runway $\rightarrow$ ATC clearance $\rightarrow$ Takeoff.
+
+**Part 3: Key Time Nodes (关键时间节点)**
+    Need to categorize these by &quot;Arrival&quot; and &quot;Departure&quot; or &quot;Turnaround.&quot;
+    *Arrival nodes:* Landing time, On-block time, Deplaning completion, Baggage arrival at carousel.
+    *Departure nodes:* Check-in close, Boarding start/end, Door close, Pushback time, Takeoff time (STD/ATD).
+
+**Part 4: The &quot;Turnaround&quot; Concept (中转/周转 - Crucial link)**
+    The period between arrival and departure is the most critical for efficiency.
+
+*Introduction:* Define that these processes involve multiple stakeholders (ATC, Ground Handling, Airline, Airport).
+
+*Section 1: Inbound (进港):*
+    1.  Approach/Landing (进场与着陆).
+    2.  Taxiing (滑行至停机位).
+    3.  Arrival at Gate (到达机位/靠桥).
+    4.  Ground Services (地面保障 - unloading, cleaning, etc.).
+
+*Section 2: Outbound (出港):*
+    1.  Pre-flight Prep (飞行前准备 - fueling, loading).
+    2.  Boarding (旅客登机).
+    3.  Pushback &amp; Engine Start (推开与启动发动机).
+    4.  Taxi &amp; Takeoff (滑行与起飞).
+
+*Section 3: Key Time Nodes (关键时间节点):* Use standard aviation terms where possible (e.g., ETA, ETD, ATA, ATD).
+    *Arrival:* Landing time $\rightarrow$ On-block $\rightarrow$ Deplaning end $\rightarrow$ Baggage arrival.
+    *Departure:* Check-in close $\rightarrow$ Boarding start $\rightarrow$ Door close $\rightarrow$ Pushback $\rightarrow$ Takeoff.
+
+*Section 4: The &quot;Turnaround&quot; (周转/转场):* Explain why this is the core of airport efficiency. Mention the &quot;Critical Path.&quot;
+
+Use bullet points for readability.
+Bold key terms.
+Ensure a logical flow from &quot;Plane lands&quot; to &quot;Plane takes off again.&quot;
+</code></pre></div>
+<p>相比前面的 Qwen 样本，这段文本更快进入内容框架，围绕进港、出港、关键时间节点和过站衔接组织回答。它可以拆成四个层次来分析。</p>
+<p><strong>需求定义。</strong> 样本首先确定主题、问题、受众和语气，对应关系如下：</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">Topic → Process（流程步骤）
+Question → Key time nodes（关键时间节点）
+Audience → Aviation enthusiasts/students（受众与认知门槛）
+Tone → Professional, structured, clear（表达要求）
+</code></pre></div>
+<p><strong>内容草稿。</strong> 样本先建立领域框架，再填充各阶段内容。原文将它概括为：</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">进港：飞行段 → 地面段 → 地服段 → 交接段
+出港：准备段 → 登机段 → 推出段
+</code></pre></div>
+<p>其中，“Turnaround”被单独提出并标记为 “Crucial link”，体现了对进出港衔接关系的关注。对训练样本而言，这类补充应与问题直接相关，并经过领域校验；不宜把主动扩展本身当作质量标准。</p>
+<p><strong>结构重组。</strong> 文本从初步的 Part 结构，转向带有 Introduction 的 Section 结构。它反映出内容规划与最终呈现可以分开处理，但仅改变标题名称并不必然提高质量，关键仍是信息是否更清楚、是否减少重复。</p>
+<p><strong>格式收尾。</strong> 样本最后明确提出使用列表、加粗术语，并保持从落地到再次起飞的逻辑顺序。格式要求是样本的一部分，但需要服务于内容理解。</p>
+<h3 id="25-gemma本体-ttl-文件如何接入-agent">2.5 Gemma：本体 TTL 文件如何接入 Agent</h3>
+<blockquote>
+<p>问题：对于已构建的本体 TTL 文件，如何接入 Agent 支持推理？</p>
+</blockquote>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">Constructing an ontology (TTL file - Turtle format) and &quot;plugging it in&quot; or &quot;attaching it&quot; to an AI Agent for reasoning.
+The user wants to know the technical architecture/workflow to enable an LLM-based agent to use formal knowledge (ontologies/RDF) to perform logical reasoning, rather than just relying on probabilistic text generation.
+
+*   LLMs are good at language but bad at strict logic and structured data retrieval.
+*   Ontologies (TTL) provide structure, relationships, and constraints (formal semantics).
+*   &quot;Reasoning&quot; in this context means the Agent should be able to:
+    1.  Query the ontology (find facts).
+    2.  Infer new knowledge (using a reasoner like HermiT or Pellet).
+    3.  Use the structure to guide its decision-making/tool use.
+
+*   **Approach A: RAG-based (Retrieval Augmented Generation) - The &quot;Soft&quot; way.** Convert TTL to text/triples and put them in a vector DB. *Pros:* Easy. *Cons:* Loses formal logic; the LLM might hallucinate relationships.
+*   **Approach B: Knowledge Graph + Tool Use (GraphRAG / Agentic Workflow) - The &quot;Hard&quot; way.** The Agent uses tools (SPARQL queries) to interact with a Triple Store (Graph Database). *Pros:* High precision, formal reasoning possible. *Cons:* Complex implementation.
+*   **Approach C: Prompt Engineering/In-context Learning - The &quot;Small Scale&quot; way.** Put the TTL directly in the prompt. *Pros:* Simple. *Cons:* Token limits; LLM can&#39;t &quot;reason&quot; logically like a symbolic engine.
+
+A professional technical answer should categorize these approaches by complexity and use case.
+
+*   **Phase 1: Data Preparation (The Foundation)**
+    *   TTL $\rightarrow$ Triple Store (Graph DB).
+    *   Reasoning Engine (Inference).
+
+*   **Phase 2: Integration Architectures (The &quot;How-to&quot;)**
+    *   *Method 1: Tool-Augmented Agent (SPARQL Agent).* The agent is given a `query_knowledge_graph` tool.
+    *   *Method 2: GraphRAG (Hybrid approach).* Combining vector search with graph traversal.
+    *   *Method 3: Semantic Prompting.* For small ontologies.
+
+*   **Phase 3: Detailed Workflow (The &quot;Pipeline&quot;)**
+    1. User Query $\rightarrow$ 2. Agent Planning $\rightarrow$ 3. SPARQL Generation $\rightarrow$ 4. Graph Execution $\rightarrow$ 5. Result Synthesis $\rightarrow$ 6. Final Answer.
+
+*   **Phase 4: Technical Stack Recommendations.**
+    *   DBs: GraphDB, Apache Jena, Neo4j (with RDF plugin).
+    *   Frameworks: LangChain, LlamaIndex.
+    *   Reasoners: Pellet, HermiT.
+
+*   Use terms like &quot;Symbolic AI&quot; vs &quot;Connectionist AI&quot; (Neuro-symbolic).
+*   Explain the difference between *retrieval* and *reasoning*.
+*   Clarify that an LLM doesn&#39;t &quot;read&quot; a TTL file directly to reason; it uses tools to interact with the logic encoded in the TTL.
+
+*   *Initial thought:* Just say &quot;use LangChain.&quot;
+*   *Correction:* That&#39;s too vague. I need to explain *how* LangChain interacts with the TTL (via SPARQL/Cypher).
+*   *Crucial distinction:* Distinguish between &quot;Knowledge Retrieval&quot; (finding a fact) and &quot;Logical Inference&quot; (deriving a new fact via OWL rules). An Agent needs a Reasoner for the latter.
+</code></pre></div>
+<p>这段样本先定义“推理”需要完成的事情，再按接入方式、实施阶段和工作流程展开。相比单纯推荐工具，它更强调知识如何被查询、处理和使用。</p>
+<p>最有价值的部分，是区分“已有事实的检索”和“依据规则推导新事实”。这会直接影响系统需要什么组件，以及结果应如何验证。样本末尾从“直接推荐 LangChain”转向“解释其如何与 TTL 交互”，也说明技术回答需要落到接口和执行流程。</p>
+<p>不过，样本中“LLM 不直接读取 TTL”等表述过于绝对。小规模 TTL 文本可以放入上下文供模型解释；如果业务要求可靠地执行形式化规则，则需要另外明确推理机制和验证方式。原始输出应作为分析材料，不能未经审核直接作为标准答案。</p>
+<h3 id="26-对-sft-样本设计的启示">2.6 对 SFT 样本设计的启示</h3>
+<p>四段样本展示了不同的组织风格：有的展开充分，反复调整；有的较快形成框架，按阶段组织内容。这些差异提示我，think style 的多样化应体现在任务处理方式上，而不只是增加篇幅或变换措辞。</p>
+<p>构建样本时，可以重点检查四件事：</p>
+<ol>
+<li>是否正确理解任务，是否说明了影响结论的假设。</li>
+<li>是否识别关键概念和业务约束，而非堆叠相关知识。</li>
+<li>是否给出方案的适用条件与关键依据。</li>
+<li>最终回答是否正确、完整，并与前面的分析保持一致。</li>
+</ol>
+<p>推理文本的长度、纠错次数和排版精细程度，都不能替代这些检查。对于长样本，还需要考虑训练中的长度截断，避免关键结论或最终回答被丢弃。</p>
+<h2 id="三数据编排关注如何组织训练信号">三、数据编排关注如何组织训练信号</h2>
+<p>清洗和扩写回答的是“有哪些可用数据”，数据编排进一步关注：不同数据如何混合，样本如何分配训练机会，以及训练阶段之间如何衔接。</p>
+<p>同样的数据集合，采用不同的比例、采样方式或顺序，可能得到不同结果。但具体收益不能脱离基座模型、任务目标和训练预算判断，也不宜把某一种编排方式视为固定最优解。</p>
+<p>原文提到了两个值得参考的项目：</p>
+<ul>
+<li><a href="https://github.com/OpenDCAI/DataFlow">DataFlow</a>：以算子和流水线组织数据处理，可用于理解如何将清洗、评估和生成等步骤模块化。</li>
+<li><a href="https://github.com/OpenDCAI/DataFlex">DataFlex</a>：围绕以数据为中心的训练提供基准与评估平台，可用于研究数据选择、混合和重加权等问题。</li>
+</ul>
+<p><img src="../assets/img/sft-dataflow-dataflex.png" alt="DataFlow 数据处理与 DataFlex 训练数据编排示意图" /></p>
+<p><em>原文配图：DataFlow 将原始数据处理为可训练数据，DataFlex 围绕数据选择、混合与重加权组织训练。图中列出的具体方法不代表本文已完成实验验证。</em></p>
+<p>对实际工程而言，可以先建立明确、可复现的静态基线，再逐步尝试更复杂的编排策略。每次实验尽量只调整少数因素，记录数据版本、混合比例、采样规则和训练预算，才能判断变化来自哪里。</p>
+<h2 id="四让数据改进形成可验证的闭环">四、让数据改进形成可验证的闭环</h2>
+<p>从上述观察出发，我认为还需要把数据处理与评测连接起来。否则，清洗、扩写或增加思考过程，都可能只是让样本看起来更丰富，实际效果却无法判断。</p>
+<p>一个便于持续迭代的流程是：</p>
+<p><strong>任务定义 → 样本构建与审核 → 数据版本管理 → 训练 → 独立评测 → 错误归因 → 定向补充数据。</strong></p>
+<p>这里有三个值得关注的检查点。</p>
+<p>首先，训练集与评测集需要隔离。来自同一原始样本的改写版本，应在划分时一并考虑，避免近似内容进入两侧，造成效果高估。</p>
+<p>其次，评测应覆盖真实任务中的难点。例如，专业术语是否正确，条件不足时是否会澄清，精确数值是否有来源，多轮对话是否保持约束，以及超出知识范围时如何处理。</p>
+<p>最后，应根据错误类型补数据。事实错误、概念混淆、输出格式偏差和条件遗漏，对应的处理方式不同。先分析错误，再决定是调整样本、补充检索能力，还是修改任务设计，可以减少无目标的数据扩充。</p>
+<h2 id="结语">结语</h2>
+<p>这次实践让我更加重视数据工作的完整性：既要关注单条样本的质量，也要关注样本集合的覆盖、组织方式，以及训练之后的验证。</p>
+<p>思考过程样本提供了有价值的任务结构，但需要审核其中的事实与逻辑；数据编排提供了更多训练组织方式，但需要通过对照实验确认收益。持续改进的基础，是能够追踪数据如何产生、解释实验改变了什么，并用独立评测判断这些改变是否有效。</p>
+<hr />
+<p>本文依据个人 Notion 笔记《SFT过程的工程总结》及其 PDF 导出稿整理。文章日期沿用原笔记最后修改日期；四段模型输出与 think 模板保留原始内容，围绕样本的分析和工程闭环建议经过整理补充。代码块中的疑点保留供分析，不作为领域规范或推荐实现。</p>
+</div>
+    </article>
+  </main>
+    <aside class="reading-sidebar toc-sidebar" aria-label="文章目录">
+      <details id="outline" class="sidebar-panel" open hidden><summary>文章目录</summary><nav aria-label="文章目录"></nav></details>
+    </aside>
+  </div>
+</body>
+</html>
