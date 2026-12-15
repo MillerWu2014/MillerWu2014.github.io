@@ -1,23 +1,5 @@
 window.BLOG_POSTS = [
   {
-    "title": "TRPO（Trust Region Policy Optimization，信赖域策略优化）",
-    "type": "专题",
-    "series": "LLM后训练的强化学习(RL)系列",
-    "description": "从 Actor-Critic 的更新步长问题出发，理解 TRPO 的代理目标、KL 约束、自然梯度、共轭梯度与回溯线搜索，串起从优势估计到稳定策略更新的完整过程。",
-    "date": "2026-12-15",
-    "categories": [
-      "LLM后训练的强化学习"
-    ],
-    "tags": [
-      "强化学习",
-      "LLM",
-      "TRPO",
-      "自然梯度",
-      "信赖域"
-    ],
-    "url": "articles/2026-12-15-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.html"
-  },
-  {
     "title": "TimeFold在机位分配系统中的应用",
     "type": "工程实践",
     "series": "",
@@ -355,6 +337,24 @@ window.BLOG_POSTS = [
       "模型架构"
     ],
     "url": "articles/2026-11-25-Position%20Embedding.html"
+  },
+  {
+    "title": "TRPO（Trust Region Policy Optimization，信赖域策略优化）",
+    "type": "专题",
+    "series": "LLM后训练的强化学习(RL)系列",
+    "description": "从 Actor-Critic 的更新步长问题出发，理解 TRPO 的代理目标、KL 约束、自然梯度、共轭梯度与回溯线搜索，串起从优势估计到稳定策略更新的完整过程。",
+    "date": "2024-02-24",
+    "categories": [
+      "LLM后训练的强化学习"
+    ],
+    "tags": [
+      "强化学习",
+      "LLM",
+      "TRPO",
+      "自然梯度",
+      "信赖域"
+    ],
+    "url": "articles/2024-02-24-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.html"
   },
   {
     "title": "第 1 篇：Actor-Critic 与 GAE——从采样回报到优势估计",

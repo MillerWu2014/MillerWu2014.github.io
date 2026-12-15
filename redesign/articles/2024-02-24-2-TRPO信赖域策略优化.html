@@ -18,7 +18,7 @@
     <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
       <details class="sidebar-panel" open>
         <summary>分类文章</summary>
-        <nav class="category-posts" aria-label="分类文章列表"><section><h2>LLM后训练的强化学习</h2><a href="2025-11-15-%E5%90%8E%E8%AE%AD%E7%BB%83%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0%E6%95%99%E7%A8%8B_%E6%95%B4%E4%BD%93%E5%A4%A7%E7%BA%B2.html">后训练强化学习算法教程：整体大纲与技术演进路线</a><a href="2023-10-30-0-%E5%9F%BA%E7%A1%80%E4%B8%8E%E7%AD%96%E7%95%A5%E6%A2%AF%E5%BA%A6_REINFORCE.html">第 0 篇：基础与策略梯度——从结果评分到 REINFORCE</a><a href="2023-11-23-1-Actor-Critic%E4%B8%8EGAE.html">第 1 篇：Actor-Critic 与 GAE——从采样回报到优势估计</a><a href="2026-12-15-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.html" aria-current="page">TRPO（Trust Region Policy Optimization，信赖域策略优化）</a><a href="2023-09-01-3-PPO%E5%9C%A8LLM%E5%90%8E%E8%AE%AD%E7%BB%83%E4%B8%AD%E7%9A%84%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97_%E4%BF%AE%E8%AE%A2%E7%89%88.html">PPO 在 LLM 后训练中的完整指南</a></section></nav>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>LLM后训练的强化学习</h2><a href="2025-11-15-%E5%90%8E%E8%AE%AD%E7%BB%83%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0%E6%95%99%E7%A8%8B_%E6%95%B4%E4%BD%93%E5%A4%A7%E7%BA%B2.html">后训练强化学习算法教程：整体大纲与技术演进路线</a><a href="2023-10-30-0-%E5%9F%BA%E7%A1%80%E4%B8%8E%E7%AD%96%E7%95%A5%E6%A2%AF%E5%BA%A6_REINFORCE.html">第 0 篇：基础与策略梯度——从结果评分到 REINFORCE</a><a href="2023-11-23-1-Actor-Critic%E4%B8%8EGAE.html">第 1 篇：Actor-Critic 与 GAE——从采样回报到优势估计</a><a href="2024-02-24-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.html" aria-current="page">TRPO（Trust Region Policy Optimization，信赖域策略优化）</a><a href="2023-09-01-3-PPO%E5%9C%A8LLM%E5%90%8E%E8%AE%AD%E7%BB%83%E4%B8%AD%E7%9A%84%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97_%E4%BF%AE%E8%AE%A2%E7%89%88.html">PPO 在 LLM 后训练中的完整指南</a></section></nav>
       </details>
     </aside>
     <main class="reader">
@@ -26,14 +26,14 @@
       <a class="jump" href="../#writing">← 文章索引</a>
       <div class="markdown-actions" aria-label="Markdown 操作">
         <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
-        <a id="download-markdown" href="../assets/markdown/2026-12-15-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.md" download="2026-12-15-2-TRPO信赖域策略优化.md">下载 Markdown ↓</a>
+        <a id="download-markdown" href="../assets/markdown/2024-02-24-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.md" download="2024-02-24-2-TRPO信赖域策略优化.md">下载 Markdown ↓</a>
       </div>
     </div>
     <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
     <p id="status" role="status" hidden></p>
     <article>
       <header>
-        <p class="count"><time datetime="2026-12-15">2026-12-15</time></p>
+        <p class="count"><time datetime="2024-02-24">2024-02-24</time></p>
         <h1>TRPO（Trust Region Policy Optimization，信赖域策略优化）</h1>
       </header>
       <div class="prose" id="body"><h2 id="1actor-critic的更新方式问题">1.Actor-Critic的更新方式问题</h2>
@@ -58,7 +58,7 @@
  0 │●───────────────────────────●── θ
     0    1    2    3    4    5    6
 </code></pre></div>
-<p>假设当前参数为：<span class="math inline">\[\theta_{\text{old}}=1\]</span>。此时：<span class="math inline">\[J(1)=5\]</span>。计算梯度：<span class="math inline">\[\nabla_\theta J(\theta)=-2(\theta-3)\]</span>。因此：<span class="math inline">\[\nabla_\theta J(1)=4\]</span>。说明当前应该沿着参数增大的方向更新。按照梯度上升公式：<span class="math inline">\[\theta_{\text{new}}=1+\alpha\times4\]</span>。我们尝试不同的学习率：</p>
+<p>假设当前参数为：<span class="math inline">\(\theta_{\text{old}}=1\)</span>。此时：<span class="math inline">\(J(1)=5\)</span>。计算梯度：<span class="math inline">\(\nabla_\theta J(\theta)=-2(\theta-3)\)</span>。因此：<span class="math inline">\(\nabla_\theta J(1)=4\)</span>。说明当前应该沿着参数增大的方向更新。按照梯度上升公式：<span class="math inline">\(\theta_{\text{new}}=1+\alpha\times4\)</span>。我们尝试不同的学习率：</p>
 <table>
 <thead>
 <tr>
@@ -115,7 +115,7 @@
 </table>
 <p>你会发现一个非常重要的现象：<strong>即使我们拥有完全准确的梯度，沿着正确的梯度方向更新，也可能导致目标函数值下降。</strong></p>
 <h3 id="问题2-参数变化小策略变化就一定小吗">问题2: 参数变化小，策略变化就一定小吗？</h3>
-<p>这是理解 TRPO 非常关键的一步。我们知道，Actor 神经网络的参数是 <span class="math inline">\(\theta\)</span>，而策略是：<span class="math inline">\[\pi_\theta(a|s)\]</span>。它们之间存在这样的关系：</p>
+<p>这是理解 TRPO 非常关键的一步。我们知道，Actor 神经网络的参数是 <span class="math inline">\(\theta\)</span>，而策略是：<span class="math inline">\(\pi_\theta(a|s)\)</span>。它们之间存在这样的关系：</p>
 <div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">神经网络参数 θ
        │
        ▼
@@ -132,7 +132,7 @@
 </code></pre></div>
 <p>我们真正关心的是智能体的行为发生了多大变化。而普通梯度上升直接控制的是参数的变化。这两者之间可能存在很大的差异。</p>
 <h4 id="示例">示例</h4>
-<p>假设智能体只有两个动作：向左走，向右走。使用一个简单的 Sigmoid 函数作为策略：<span class="math inline">\[\pi_\theta(\text{右}|s)= \sigma(\theta x) = \frac{1}{1+e^{-\theta x}}\]</span>，其中 <span class="math inline">\(x\)</span> 是状态特征。假设参数从 0 更新到 0.1：<span class="math inline">\[\Delta\theta=0.1\]</span>。我们来看不同状态下，策略概率会发生什么变化。</p>
+<p>假设智能体只有两个动作：向左走，向右走。使用一个简单的 Sigmoid 函数作为策略：<span class="math inline">\(\pi_\theta(\text{右}|s)= \sigma(\theta x) = \frac{1}{1+e^{-\theta x}}\)</span>，其中 <span class="math inline">\(x\)</span> 是状态特征。假设参数从 0 更新到 0.1：<span class="math inline">\(\Delta\theta=0.1\)</span>。我们来看不同状态下，策略概率会发生什么变化。</p>
 <table>
 <thead>
 <tr>
