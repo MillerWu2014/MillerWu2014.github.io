@@ -70,7 +70,7 @@
   {
     "name": "LLM后训练的强化学习(RL)系列",
     "slug": "llm-post-training-rl",
-    "description": "从结果评分与策略梯度出发，理解 Actor-Critic、GAE 与 PPO，沿着算法解决的痛点探索 LLM 后训练。",
+    "description": "从结果评分与策略梯度出发，理解 Actor-Critic、GAE、TRPO 与 PPO，沿着算法解决的痛点探索 LLM 后训练。",
     "groups": [
       {
         "title": "整体路线",
@@ -85,6 +85,13 @@
         "articles": [
           "第 0 篇：基础与策略梯度——从结果评分到 REINFORCE",
           "第 1 篇：Actor-Critic 与 GAE——从采样回报到优势估计"
+        ]
+      },
+      {
+        "title": "信赖域与稳定策略更新",
+        "description": "从 Actor-Critic 的步长问题走向 TRPO，理解 KL 约束、自然梯度与回溯线搜索。",
+        "articles": [
+          "TRPO（Trust Region Policy Optimization，信赖域策略优化）"
         ]
       },
       {

@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRPO（Trust Region Policy Optimization，信赖域策略优化） · Miller Wu</title>
+  <link rel="stylesheet" href="../style.css?v=e0522a4aa7d1">
+  <link rel="stylesheet" href="../reader.css?v=d5e06d7df629">
+  <script src="../reader.js?v=85a6a9b7afa7" defer></script>
+  <script src="../header.js?v=293284986ded" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">MILLER WU <span>/ NOTES</span></a>
+    <nav aria-label="主导航"><a href=".././">HOME</a><a href="../categories.html">CATEGORIES</a><a href="../archives.html">ARCHIVES</a><a href="../topics.html">TOPICS</a><a href="../tags.html">TAGS</a><a href="../about.html">ABOUT</a><form class="nav-search" role="search" action=".././#writing" method="get"><span aria-hidden="true">⌕</span><input id="search" type="search" name="q" placeholder="SEARCH…" aria-label="搜索文章" autocomplete="off"></form></nav>
+  </header>
+  <div class="reading-layout">
+    <aside class="reading-sidebar category-sidebar" aria-label="同分类文章">
+      <details class="sidebar-panel" open>
+        <summary>分类文章</summary>
+        <nav class="category-posts" aria-label="分类文章列表"><section><h2>LLM后训练的强化学习</h2><a href="2025-11-15-%E5%90%8E%E8%AE%AD%E7%BB%83%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0%E6%95%99%E7%A8%8B_%E6%95%B4%E4%BD%93%E5%A4%A7%E7%BA%B2.html">后训练强化学习算法教程：整体大纲与技术演进路线</a><a href="2023-10-30-0-%E5%9F%BA%E7%A1%80%E4%B8%8E%E7%AD%96%E7%95%A5%E6%A2%AF%E5%BA%A6_REINFORCE.html">第 0 篇：基础与策略梯度——从结果评分到 REINFORCE</a><a href="2023-11-23-1-Actor-Critic%E4%B8%8EGAE.html">第 1 篇：Actor-Critic 与 GAE——从采样回报到优势估计</a><a href="2026-12-15-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.html" aria-current="page">TRPO（Trust Region Policy Optimization，信赖域策略优化）</a><a href="2023-09-01-3-PPO%E5%9C%A8LLM%E5%90%8E%E8%AE%AD%E7%BB%83%E4%B8%AD%E7%9A%84%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97_%E4%BF%AE%E8%AE%A2%E7%89%88.html">PPO 在 LLM 后训练中的完整指南</a></section></nav>
+      </details>
+    </aside>
+    <main class="reader">
+    <div class="article-topbar">
+      <a class="jump" href="../#writing">← 文章索引</a>
+      <div class="markdown-actions" aria-label="Markdown 操作">
+        <button type="button" id="copy-markdown" hidden>复制 Markdown</button>
+        <a id="download-markdown" href="../assets/markdown/2026-12-15-2-TRPO%E4%BF%A1%E8%B5%96%E5%9F%9F%E7%AD%96%E7%95%A5%E4%BC%98%E5%8C%96.md" download="2026-12-15-2-TRPO信赖域策略优化.md">下载 Markdown ↓</a>
+      </div>
+    </div>
+    <p class="markdown-feedback" id="markdown-feedback" role="status" hidden></p>
+    <p id="status" role="status" hidden></p>
+    <article>
+      <header>
+        <p class="count"><time datetime="2026-12-15">2026-12-15</time></p>
+        <h1>TRPO（Trust Region Policy Optimization，信赖域策略优化）</h1>
+      </header>
+      <div class="prose" id="body"><h2 id="1actor-critic的更新方式问题">1.Actor-Critic的更新方式问题</h2>
+<p>Actor-Critic中Actor 的策略梯度可以估计为：
+<div class="math inline">\[\hat g= \frac{1}{N}\sum_{i=1}^{N} \nabla_\theta\log\pi_\theta(a_i|s_i) \hat A_i\]</div>
+这里省略了与折扣状态采样有关的权重，方便我们关注策略更新本身。参数更新依然是：
+<div class="math inline">\[\boxed{ \theta_{\text{new}} = \theta_{\text{old}}+\alpha\hat g }\]</div>
+注意观察，虽然引入了 Critic，改善了梯度估计，但策略参数的更新方式依然是普通的梯度上升。<strong>那么，这种更新方式本身有没有问题？</strong></p>
+<h3 id="问题1梯度方向正确为什么策略还会变差">问题1:梯度方向正确，为什么策略还会变差？</h3>
+<p>我们先暂时离开强化学习，回到一个简单的数学优化问题。假设有一个目标函数：</p>
+<div class="math block">
+\[J(\theta)=-(\theta-3)^2+9\]
+</div>
+<p>我们希望最大化这个函数。显然，当 <span class="math inline">\(\theta=3\)</span> 时，取得最大值 9。</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">J(θ)
+ 9 │               ● 最优点
+   │            ╱     ╲
+   │          ╱         ╲
+ 5 │     ●                 ●
+   │    ╱                   ╲
+   │  ╱                       ╲
+ 0 │●───────────────────────────●── θ
+    0    1    2    3    4    5    6
+</code></pre></div>
+<p>假设当前参数为：<span class="math inline">\[\theta_{\text{old}}=1\]</span>。此时：<span class="math inline">\[J(1)=5\]</span>。计算梯度：<span class="math inline">\[\nabla_\theta J(\theta)=-2(\theta-3)\]</span>。因此：<span class="math inline">\[\nabla_\theta J(1)=4\]</span>。说明当前应该沿着参数增大的方向更新。按照梯度上升公式：<span class="math inline">\[\theta_{\text{new}}=1+\alpha\times4\]</span>。我们尝试不同的学习率：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">学习率 <span class="math inline">\(\alpha\)</span></th>
+<th style="text-align:center">新参数</th>
+<th style="text-align:center">新目标函数值</th>
+<th style="text-align:center">更新效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">0.1</td>
+<td style="text-align:center">1.4</td>
+<td style="text-align:center">6.44</td>
+<td style="text-align:center">提升</td>
+</tr>
+<tr>
+<td style="text-align:center">0.25</td>
+<td style="text-align:center">2</td>
+<td style="text-align:center">8</td>
+<td style="text-align:center">提升</td>
+</tr>
+<tr>
+<td style="text-align:center">0.5</td>
+<td style="text-align:center">3</td>
+<td style="text-align:center">9</td>
+<td style="text-align:center">达到最优</td>
+</tr>
+<tr>
+<td style="text-align:center">0.75</td>
+<td style="text-align:center">4</td>
+<td style="text-align:center">8</td>
+<td style="text-align:center">提升</td>
+</tr>
+<tr>
+<td style="text-align:center">1</td>
+<td style="text-align:center">5</td>
+<td style="text-align:center">5</td>
+<td style="text-align:center">没有提升</td>
+</tr>
+<tr>
+<td style="text-align:center">1.5</td>
+<td style="text-align:center">7</td>
+<td style="text-align:center">-7</td>
+<td style="text-align:center">严重下降</td>
+</tr>
+<tr>
+<td style="text-align:center">2</td>
+<td style="text-align:center">9</td>
+<td style="text-align:center">-27</td>
+<td style="text-align:center">严重下降</td>
+</tr>
+</tbody>
+</table>
+<p>你会发现一个非常重要的现象：<strong>即使我们拥有完全准确的梯度，沿着正确的梯度方向更新，也可能导致目标函数值下降。</strong></p>
+<h3 id="问题2-参数变化小策略变化就一定小吗">问题2: 参数变化小，策略变化就一定小吗？</h3>
+<p>这是理解 TRPO 非常关键的一步。我们知道，Actor 神经网络的参数是 <span class="math inline">\(\theta\)</span>，而策略是：<span class="math inline">\[\pi_\theta(a|s)\]</span>。它们之间存在这样的关系：</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">神经网络参数 θ
+       │
+       ▼
+   Actor 网络
+       │
+       ▼
+动作概率分布 πθ(a|s)
+       │
+       ▼
+   智能体行为
+       │
+       ▼
+   环境交互结果
+</code></pre></div>
+<p>我们真正关心的是智能体的行为发生了多大变化。而普通梯度上升直接控制的是参数的变化。这两者之间可能存在很大的差异。</p>
+<h4 id="示例">示例</h4>
+<p>假设智能体只有两个动作：向左走，向右走。使用一个简单的 Sigmoid 函数作为策略：<span class="math inline">\[\pi_\theta(\text{右}|s)= \sigma(\theta x) = \frac{1}{1+e^{-\theta x}}\]</span>，其中 <span class="math inline">\(x\)</span> 是状态特征。假设参数从 0 更新到 0.1：<span class="math inline">\[\Delta\theta=0.1\]</span>。我们来看不同状态下，策略概率会发生什么变化。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">状态特征 <span class="math inline">\(x\)</span></th>
+<th style="text-align:center">更新前向右概率</th>
+<th style="text-align:center">更新后向右概率</th>
+<th style="text-align:center">概率变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">0.1</td>
+<td style="text-align:center">50%</td>
+<td style="text-align:center">50.25%</td>
+<td style="text-align:center">0.25 个百分点</td>
+</tr>
+<tr>
+<td style="text-align:center">1</td>
+<td style="text-align:center">50%</td>
+<td style="text-align:center">52.50%</td>
+<td style="text-align:center">2.50 个百分点</td>
+</tr>
+<tr>
+<td style="text-align:center">10</td>
+<td style="text-align:center">50%</td>
+<td style="text-align:center">73.11%</td>
+<td style="text-align:center">23.11 个百分点</td>
+</tr>
+<tr>
+<td style="text-align:center">50</td>
+<td style="text-align:center">50%</td>
+<td style="text-align:center">99.33%</td>
+<td style="text-align:center">49.33 个百分点</td>
+</tr>
+</tbody>
+</table>
+<p>对于完全相同的参数更新量，策略的变化却截然不同。</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-text">状态 A（x = 0.1）
+旧策略  左 ██████████░░░░░░░░░░ 右  50.00%
+新策略  左 ██████████░░░░░░░░░░ 右  50.25%
+
+状态 B（x = 50）
+旧策略  左 ██████████░░░░░░░░░░ 右  50.00%
+新策略  左 ░░░░░░░░░░░░░░░░░░░░ 右  99.33%
+</code></pre></div>
+<p>在状态 A 中，智能体的行为几乎没有改变。在状态 B 中，智能体从随机选择动作变成了几乎一定向右走。因此：</p>
+<div class="math block">
+\[\boxed{ \text{参数空间中的小变化} \;\not\Rightarrow\; \text{策略空间中的小变化} }\]
+</div>
+<p>这也是为什么简单地减小学习率，很难同时兼顾训练效率和稳定性。</p>
+<h3 id="问题3策略变化会影响训练数据的分布">问题3:策略变化会影响训练数据的分布</h3>
+<p>这也是强化学习区别于典型监督学习的重要特点。在监督学习中，通常训练数据集是固定的。而在强化学习中，智能体自己参与了训练数据的生成。策略发生变化，动作的分布就会变化，进而导致未来访问的状态分布发生变化。</p>
+<p>假设有一个机器人在学习走路。旧策略已经能够稳定地向前行走，采集到的数据大部分都是正常行走的状态。如果一次参数更新过大，导致机器人失去平衡，那么新策略访问的状态可能大部分都变成了摔倒和挣扎的状态。这时候：</p>
+<ul>
+<li>旧策略采集的数据对新策略的代表性下降。</li>
+<li>Critic 的价值估计可能在新访问的状态上不够准确。</li>
+<li>旧策略下估计的优势函数可能无法准确反映新策略下的动作优劣。</li>
+<li>训练性能可能突然下降，甚至难以恢复。</li>
+</ul>
+<p>这种现象有时被称为策略崩溃（Policy Collapse）。</p>
+<h2 id="2引入trpo">2.引入TRPO</h2>
+<p>从 REINFORCE 到 Actor-Critic，已经知道如何更新策略了。一个动作的优势为正，就提高它的概率。优势为负，就降低它的概率。直到遇到这样一道选择题：</p>
+<blockquote>
+<p>假设一个机器人站在路口，旧策略向左、向右的概率各为 50%。Critic 估计向左的优势是 −2，向右是 +2。现在有三种更新方案。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">候选策略</th>
+<th style="text-align:center">向左</th>
+<th style="text-align:center">向右</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">A</td>
+<td style="text-align:center">45%</td>
+<td style="text-align:center">55%</td>
+</tr>
+<tr>
+<td style="text-align:center">B</td>
+<td style="text-align:center">20%</td>
+<td style="text-align:center">80%</td>
+</tr>
+<tr>
+<td style="text-align:center">C</td>
+<td style="text-align:center">1%</td>
+<td style="text-align:center">99%</td>
+</tr>
+</tbody>
+</table>
+<p>**如果只考虑当前状态下的期望优势，你选哪一个？**我选了 A。理由很简单，它和原来的策略最接近。但是，再考虑当前期望优势的情况下，C才是最好的：<span class="math inline">\(0.01\times(-2)+0.99\times2=1.96\)</span>，期望优势是最大的。</p>
+<p>这也是理解 TRPO（Trust Region Policy Optimization，信赖域策略优化）最好的起点。<strong>让收益提高多少，和让策略改变多少，是两个需要分别回答的问题。</strong> <u>TRPO 用代理目标估计收益改善，用 KL 散度限制策略变化，再通过自然梯度和回溯线搜索找到一次具体的更新</u>。</p>
+<p><img src="../assets/img/posts/llm-post-training-rl/trpo/%E6%B5%81%E7%A8%8B.svg" alt="TRPO 从评价动作到接受更新的全流程" /></p>
+<p><em>图 1　沿着一次 Actor 更新看 TRPO。优势来自熟悉的 Actor-Critic，接下来的工作是决定如何使用这个信号。</em></p>
+<h2 id="3到底什么策略最好">3.到底什么策略最好？</h2>
+<h3 id="31-从累计回报到单个动作">3.1 从累计回报到单个动作</h3>
+<p>我们最终要最大化的是一轮动作的最终期望折扣回报。用 θ 表示 Actor 参数，π(θ) 表示策略，τ 是它与环境交互得到的一条轨迹，Rₜ 是第 t 步的奖励，γ 是折扣因子。</p>
+<div class="math block">
+\[J(\theta)=\mathbb E_{\tau\sim\pi_\theta}\!\left[\sum_{t=0}^{\infty}\gamma^t R_t\right],\qquad 0\leq\gamma&lt;1\]
+</div>
+<p>如果任务提前结束，把之后的奖励视为零即可。这个目标评价整条路走得怎么样。要判断路口的某个动作有没有帮上忙，还需要一个比较基准。</p>
+<div class="math block">
+\[A^{\pi_{\rm old}}(s,a)=Q^{\pi_{\rm old}}(s,a)-V^{\pi_{\rm old}}(s)\]
+</div>
+<p>Q 是先做指定动作、之后沿用旧策略的期望回报，V 是从当前状态开始就按旧策略行动的期望回报。假设向左的 Q 为 8、向右为 12，旧策略各选一半，V 就是 10。开头的 −2 和 +2 正是这样来的。实际训练中，Critic 可以用单步 TD(时间差分) 误差估计这个差值。</p>
+<div class="math block">
+\[\widehat A_t=R_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t)\]
+</div>
+<p>这里 φ 是 Critic 参数，真正终止时下一状态价值取零。带帽子的优势表示估计值。下面先用已知的优势比较三种方案。</p>
+<h3 id="32-让候选策略给旧优势重新分配权重">3.2 让候选策略给旧优势重新分配权重</h3>
+<p>先按题目的要求算一次。把向右的概率记作 p，向左就是 1 − p。用新概率加权旧策略的优势，得到：</p>
+<blockquote>
+<p>当前状态的期望旧优势 = (1 − p) × (−2) + p × 2 = 4p − 2</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">策略</th>
+<th style="text-align:center">向右概率</th>
+<th style="text-align:center">期望旧优势</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">旧策略</td>
+<td style="text-align:center">50%</td>
+<td style="text-align:center">0</td>
+</tr>
+<tr>
+<td style="text-align:center">A</td>
+<td style="text-align:center">55%</td>
+<td style="text-align:center">+0.20</td>
+</tr>
+<tr>
+<td style="text-align:center">B</td>
+<td style="text-align:center">80%</td>
+<td style="text-align:center">+1.20</td>
+</tr>
+<tr>
+<td style="text-align:center">C</td>
+<td style="text-align:center">99%</td>
+<td style="text-align:center">+1.96</td>
+</tr>
+</tbody>
+</table>
+<p>只看这一列，C 胜出。甚至可以再进一步，把向右的概率推到 100%。那我为什么仍然不愿意选 C？</p>
+<h4 id="担心1后面还能采到向左的样本吗">担心1:后面还能采到向左的样本吗？</h4>
+<p>假设机器人在这个路口做一万次选择。旧策略平均有五千次向左，C 只剩一百次。向左依然有机会被采到，但如果之前低估了它，纠正判断所需的证据就更难积累。</p>
+<p>再设想一次更糟的误判。Critic 给出的优势是左 −2、右 +2，真实优势却是左 +1、右 −1。此时 A、B、C 的真实期望旧优势依次为 −0.10、−0.60、−0.98。同一个判断错误，放得越大，损失越大。</p>
+<p>不过，最优策略完全可能是确定性的。即使暂时不担心探索，甚至假设 Critic 完全准确，问题仍然存在。</p>
+<h4 id="担心2相同场景的下结果是否会一致">担心2:相同场景的下结果是否会一致</h4>
+<p>回忆 Q 值里容易忽略的一句话。旧策略认为“向右很好”，意思是<strong>此刻向右，之后继续按旧策略行动</strong>，预期回报很好。</p>
+<p>实际更新却会改变整个网络。假设向右之后要经过一段窄桥，旧策略能稳稳过桥。新策略更常走向这座桥，同时也可能改变上桥后的落脚动作。只看路口的优势，我们还不知道它会不会过桥。</p>
+<p>这里有个重要的边界。如果只改这一个路口，其他状态都保持原样，而且优势准确，那么增加好动作的概率确实有依据。真正棘手的是共享参数会让许多状态一起变化。</p>
+<h2 id="4更新方向没错为什么还会走过头">4.更新方向没错，为什么还会走过头？</h2>
+<p>先看一个只有一个参数的目标函数：</p>
+<div class="math block">
+\[J(\theta) = 9 − (\theta − 3)²\]
+</div>
+<p>从 θ = 1 出发，目标值是 5，梯度是 +4。这个梯度完全准确。接下来只改变学习率:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">学习率</th>
+<th style="text-align:center">更新后参数</th>
+<th style="text-align:center">目标值</th>
+<th style="text-align:center">结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">0.1</td>
+<td style="text-align:center">1.4</td>
+<td style="text-align:center">6.44</td>
+<td style="text-align:center">改善</td>
+</tr>
+<tr>
+<td style="text-align:center">0.5</td>
+<td style="text-align:center">3</td>
+<td style="text-align:center">9</td>
+<td style="text-align:center">到达峰顶</td>
+</tr>
+<tr>
+<td style="text-align:center">1.0</td>
+<td style="text-align:center">5</td>
+<td style="text-align:center">5</td>
+<td style="text-align:center">绕到另一侧，收益不变</td>
+</tr>
+<tr>
+<td style="text-align:center">1.5</td>
+<td style="text-align:center">7</td>
+<td style="text-align:center">−7</td>
+<td style="text-align:center">比出发时更差</td>
+</tr>
+</tbody>
+</table>
+<p>梯度只告诉我们起点附近哪边更高。于是一个自然的办法是调小学习率。但在策略网络里，还有第二道难题。</p>
+<p>假设向右概率由 sigmoid(θx) 给出，x 是状态特征。参数统一从 0 增加到 0.1。看看四个状态下，机器人分别改变了多少。</p>
+<img src="../assets/img/posts/llm-post-training-rl/trpo/敏感性.svg" alt="同一次参数变化在四个状态中造成不同的动作概率变化" style="zoom:50%;" />
+<p><em>图 2　四个状态最初都以 50% 的概率向右。相同的一步，有时几乎不改变行为，有时足以让机器人几乎只向右。</em></p>
+<p>如果只控制参数步长，我们很难说清行为究竟变了多少。要回答开头那道题，需要直接比较动作分布。但在给变化设限之前，先得解决一个更实际的问题。每提一个候选方案，都要让机器人重新跑一遍吗？</p>
+<h2 id="5只有旧策略的数据怎么比较新策略">5.只有旧策略的数据，怎么比较新策略？</h2>
+<p>设想一次 Actor-Critic 训练刚采了 2048 步。我们有状态、动作、奖励和估计优势，还可以保存当时的动作概率。如果每试一个步长都要重新与环境交互，挑选方案本身就很昂贵。</p>
+<p>在同一个状态，旧策略向左 80%、向右 20%，动作优势分别为 −1 和 +4。现在希望评估向左 40%、向右 60% 的新策略。</p>
+<h3 id="51-把旧样本重新加权">5.1 把旧样本重新加权</h3>
+<p>假设旧策略采了 100 次，恰好 80 次向左，20 次向右。左边的样本多了一倍，每条只算半份。右边的样本只有所需份额的三分之一，每条算三份。</p>
+<p><img src="../assets/img/posts/llm-post-training-rl/trpo/%E5%8A%A0%E6%9D%83.svg" alt="旧样本通过概率比率重新分配统计权重" /></p>
+<p><em>图 3　20 条向右的样本获得了 60 份权重，但我们依然只观察过 20 次向右的结果。</em></p>
+<p>这就是重要性采样。对于旧数据里已经发生的动作，查询新策略在同一个状态下给它的概率。</p>
+<blockquote>
+<p>概率比率 r = 新策略对该动作的概率 ÷ 旧策略对该动作的概率</p>
+</blockquote>
+<div class="math block">
+\[r_t(\theta)=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\rm old}(a_t\mid s_t)}
+=\exp\!\left(\log\pi_\theta(a_t\mid s_t)-\log\pi_{\rm old}(a_t\mid s_t)\right)\]
+</div>
+<p>分母固定为采样时的概率，分子随候选参数变化。两边查询的是<strong>同一状态、同一历史动作</strong>。这里用小写 r 表示比率，大写 R 表示奖励。比率为 3 意味着该动作的新概率是原来的 3 倍，在本例里就是 20% 变为 60%。</p>
+<h3 id="52-重要性采样为什么能换算期望">5.2 重要性采样为什么能换算期望？</h3>
+<p>固定状态 s，令 f(a) 表示动作带来的某个数值，例如旧优势。只要新策略可能选择的动作在旧策略下也有正概率，就有下面的等式。</p>
+<div class="math block">
+\[\mathbb E_{a\sim\pi_\theta(\cdot\mid s)}[f(a)]
+=\mathbb E_{a\sim\pi_{\rm old}(\cdot\mid s)}
+\left[\frac{\pi_\theta(a\mid s)}{\pi_{\rm old}(a\mid s)}f(a)\right]\]
+</div>
+<p>把右边拆成每个动作的贡献就能看清原因。向右原本占 0.2，再乘权重 3，恰好还原成 0.6。等式对期望成立，有限样本的加权平均仍会有抽样误差。</p>
+<p>加权后，平均优势为 (80 × 0.5 × −1 + 20 × 3 × 4) ÷ 100 = <strong>2</strong>。直接按新分布计算也是 0.4 × (−1) + 0.6 × 4 = 2。</p>
+<h3 id="53-从单个动作到整批数据">5.3 从单个动作到整批数据</h3>
+<p>推广到整批数据，就得到了 TRPO 的代理目标。</p>
+<div class="math block">
+\[\widehat L(\theta)=\frac{1}{N}\sum_{t=1}^{N}r_t(\theta)\widehat A_t\]
+</div>
+<p>N 表示批次内的状态与动作样本数。更新前每个比率都是 1，所以初始代理目标是这批优势的平均值。比较新旧方案时，可以直接看变化量。</p>
+<div class="math block">
+\[\Delta\widehat L=\frac{1}{N}\sum_{t=1}^{N}\big(r_t(\theta)-1\big)\widehat A_t\]
+</div>
+<table>
+<thead>
+<tr>
+<th>优势估计</th>
+<th style="text-align:right">概率比率</th>
+<th style="text-align:right">更新前贡献</th>
+<th style="text-align:right">更新后贡献</th>
+<th style="text-align:right">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+2</td>
+<td style="text-align:right">1.5</td>
+<td style="text-align:right">+2</td>
+<td style="text-align:right">+3</td>
+<td style="text-align:right">+1</td>
+</tr>
+<tr>
+<td>+2</td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:right">+2</td>
+<td style="text-align:right">+1</td>
+<td style="text-align:right">−1</td>
+</tr>
+<tr>
+<td>−2</td>
+<td style="text-align:right">1.5</td>
+<td style="text-align:right">−2</td>
+<td style="text-align:right">−3</td>
+<td style="text-align:right">−1</td>
+</tr>
+<tr>
+<td>−2</td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:right">−2</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">+1</td>
+</tr>
+</tbody>
+</table>
+<p>上表每行单独展示一个样本。第一行和最后一行都能改善目标，一行提高好动作的概率，另一行降低坏动作的概率。代码里的 exp 对应前面概率比率的对数写法。</p>
+<div class="code-block"><div class="code-toolbar"><span>python</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-python"><span class="c1"># 采样时的动作、旧对数概率和优势在搜索期间保持固定</span>
+<span class="n">new_log_prob</span> <span class="o">=</span> <span class="n">actor</span><span class="p">(</span><span class="n">states</span><span class="p">)</span><span class="o">.</span><span class="n">log_prob</span><span class="p">(</span><span class="n">actions</span><span class="p">)</span>
+<span class="n">ratio</span> <span class="o">=</span> <span class="p">(</span><span class="n">new_log_prob</span> <span class="o">-</span> <span class="n">old_log_prob</span><span class="p">)</span><span class="o">.</span><span class="n">exp</span><span class="p">()</span>
+<span class="n">objective</span> <span class="o">=</span> <span class="p">(</span><span class="n">ratio</span> <span class="o">*</span> <span class="n">advantages</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>  <span class="c1"># 最大化</span>
+</code></pre></div>
+<p>在新旧策略重合的起点，比率恰好为 1，但它对新参数的梯度一般不为零。使用同一批固定优势时，这个目标在起点给出的梯度与常见 Actor-Critic 对数概率目标相同。我们保留了熟悉的学习信号，又有了比较不同候选参数的办法。</p>
+<h3 id="55-为什么只能叫代理目标">5.5 为什么只能叫“代理”目标？</h3>
+<p>想象左边是平路，右边是崎岖山路。旧策略 90% 的时候走平路，新策略却有 90% 的时候走山路。</p>
+<p>在岔路口给“向右”样本加权，可以修正路口的动作比例。但到了下一步，旧批次里仍然充满平路状态。只调整每个状态下所选动作的权重，不会自动补齐山路上各种姿势的记录。</p>
+<p>这正是策略性能差异引理在这里最有用的结论。新旧策略从相同的初始分布出发时：</p>
+<blockquote>
+<p>真实回报差 = 沿新策略轨迹累加折扣后的旧策略优势，再取期望。</p>
+</blockquote>
+<div class="math block">
+\[J(\theta)-J(\theta_{\rm old})=
+\mathbb E_{\tau\sim\pi_\theta}\left[\sum_{t=0}^{\infty}\gamma^t A^{\pi_{\rm old}}(s_t,a_t)\right]\]
+</div>
+<p>注意等号右侧的两个策略。期望外面的 πθ 决定机器人会走到哪些地方，优势上标的旧策略提供评价基准。这个等式用的是真实优势。上面的批次目标则是训练中方便比较候选方案的经验平均，两者不能直接画等号。</p>
+<p>优势可以沿用旧策略的，状态出现的频率却应当来自新策略。代理目标使用旧批次的状态频率，省下了重新采样的成本，也引入了误差。</p>
+<p>更极端时，某个动作的概率从 0.001 增至 0.6，比率会达到 600。一次幸运的高分就可能左右整批估计。如果旧策略从来不可能选中它，重加权也无从开始。</p>
+<p><strong>候选策略离旧策略越远，我们越有理由怀疑旧数据给出的改善估计。</strong> 这就回到了第一题里我擅自加上的那个条件。</p>
+<h2 id="6更新范围如何控制">6.更新范围如何控制</h2>
+<p>用一种衡量分布差异的指标，比如 KL 散度。现在可以拿它重新审视 A、B、C。本文统一计算 KL(旧策略 ‖ 新策略)，使用自然对数。它衡量同一状态下两份完整动作分布的差异，交换顺序通常会得到不同结果。下面先写出离散动作的计算规则。</p>
+<div class="math block">
+\[D_{\rm KL}\!\left(\pi_{\rm old}\Vert\pi_\theta\right)(s)
+=\sum_a\pi_{\rm old}(a\mid s)\log\frac{\pi_{\rm old}(a\mid s)}{\pi_\theta(a\mid s)}\]
+</div>
+<p>容易写反的是分子和分母。重要性采样用“新除以旧”给动作重新加权。这里按旧分布取平均，计算的是“旧除以新”的对数。代入 A 的两项概率：</p>
+<blockquote>
+<p>KL = 0.5 × ln(0.5 / 0.45) + 0.5 × ln(0.5 / 0.55) ≈ 0.00503</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th style="text-align:right">期望旧优势</th>
+<th style="text-align:right">KL 散度</th>
+<th>上限为 0.01 时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>旧策略</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td>可保留</td>
+</tr>
+<tr>
+<td>A</td>
+<td style="text-align:right">+0.20</td>
+<td style="text-align:right">0.00503</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align:right">+1.20</td>
+<td style="text-align:right">0.22314</td>
+<td>超限</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align:right">+1.96</td>
+<td style="text-align:right">1.61446</td>
+<td>超限</td>
+</tr>
+</tbody>
+</table>
+<p>第一次答题时，我把两个问题混在了一起。<strong>只比较期望优势，选 C。加上 0.01 的 KL 上限，在给定候选中选 A。</strong> 如果改变上限，答案也会改变。</p>
+<p>实际 TRPO 把这个想法推广到一批状态上。</p>
+<blockquote>
+<p>尽量提高批次平均的 r × 优势，同时要求这批状态上的平均 KL 不超过 δ。</p>
+</blockquote>
+<h3 id="61-把目标和约束写在一起">6.1 把目标和约束写在一起</h3>
+<div class="math block">
+\[\begin{aligned}
+\underset{\theta}{\mathrm{maximize}}\quad &amp;
+\frac{1}{N}\sum_{t=1}^{N}\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\rm old}(a_t\mid s_t)}\widehat A_t\\[6pt]
+\mathrm{subject\ to}\quad &amp;
+\frac{1}{N}\sum_{t=1}^{N}D_{\rm KL}(\pi_{\rm old}\Vert\pi_\theta)(s_t)\leq\delta
+\end{aligned}\]
+</div>
+<p>读这个批次优化问题时，可以先看第二行筛掉超限方案，再看第一行比较剩余方案。θ 是待更新的 Actor 参数。旧策略、样本、优势估计和预算 δ 在这轮搜索中全部固定。</p>
+<p>回看 A，它对向左和向右的概率比率分别为 0.9 和 1.1。如果旧批次两种动作各占一半，第一行得到 [0.9 × (−2) + 1.1 × 2] ÷ 2 = 0.20，第二行得到 0.00503。这样，开头用动作概率直接算出的结果，就和训练时用旧样本加权算出的结果对上了。</p>
+<p>一个细节很重要。代理目标查询历史动作的概率，计算逐状态的精确 KL 则要比较整个动作分布。平均 KL 达标，某些状态仍可能变化很大。0.01 也不代表每个动作的概率只能改变一个百分点。</p>
+<h2 id="7把-kl-加进损失函数是否可行">7.把 KL 加进损失函数是否可行？</h2>
+<p>我最喜欢的方案是把 KL 当成正则项。它符合之前训练神经网络的习惯，写完损失函数，就能让 Adam 接手。</p>
+<div class="code-block"><div class="code-toolbar"><span>python</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-python"><span class="n">loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">objective</span> <span class="o">+</span> <span class="n">beta</span> <span class="o">*</span> <span class="n">mean_kl</span>
+<span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+<span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+<span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+</code></pre></div>
+<p>这个方案可行。难点在于，我们想指定的是允许多少 KL，实际调节的却是每单位 KL 扣多少分。下面换一组独立的候选方案，比较“代理目标提升量 − β × KL”。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">提升量 / KL</th>
+<th style="text-align:center">β = 1</th>
+<th style="text-align:center">β = 10</th>
+<th style="text-align:center">β = 50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">不更新</td>
+<td style="text-align:center">0</td>
+<td style="text-align:center">0</td>
+<td style="text-align:center">0</td>
+</tr>
+<tr>
+<td style="text-align:center">0.2 / 0.005</td>
+<td style="text-align:center">0.195</td>
+<td style="text-align:center">0.15</td>
+<td style="text-align:center">−0.05</td>
+</tr>
+<tr>
+<td style="text-align:center">0.8 / 0.020</td>
+<td style="text-align:center">0.780</td>
+<td style="text-align:center">0.60</td>
+<td style="text-align:center">−0.20</td>
+</tr>
+<tr>
+<td style="text-align:center">1.5 / 0.100</td>
+<td style="text-align:center">1.400</td>
+<td style="text-align:center">0.50</td>
+<td style="text-align:center">−3.50</td>
+</tr>
+</tbody>
+</table>
+<p>β 为 1 时，得分最高的方案消耗了 0.1 的 KL。调到 10，胜出的方案仍然消耗 0.02。调到 50，保持原样反而得分最高。即使当前批次找到了合适的系数，换一批优势估计，收益与惩罚的相对尺度还会变化。</p>
+<p>还有个更容易漏掉的细节。<strong>第一次更新之前，新旧策略完全重合，精确 KL 取最小值 0，一阶梯度也为 0。</strong> 从同一点出发，单纯增大 β 无法靠这一项改变第一次梯度。固定旧策略继续优化，等两份分布分开后，惩罚才逐渐发挥作用。</p>
+<p>可以根据实测 KL 动态调整 β，这条路线后来出现在 PPO-Penalty 中。TRPO 选择直接规定上限。那它靠什么在迈出第一步之前就知道哪个方向更敏感？</p>
+<h2 id="8为什么需要自然梯度">8.为什么需要自然梯度</h2>
+<p>假设 Actor 只有两个参数，普通梯度为 [1, 1]。两者增加相同的小量，预计收益相同。但第二个参数方向的 KL 曲率是第一个的 100 倍。先忽略两者的交叉影响。</p>
+<p>如果沿普通梯度走，两个参数一直等量增加。第二个参数很快就耗尽预算。缩短步长能让方案重新合规，却会同时压缩第一个参数本来很划算的更新。</p>
+<p><img src="../assets/img/posts/llm-post-training-rl/trpo/%E6%96%B9%E5%90%91.svg" alt="同一信赖域中普通梯度与自然梯度选择了不同方向" /></p>
+<p><em>图 4　椭圆表示局部 KL 不超过 0.01 的区域。虚线是等收益线，越往右上方收益越高。纵轴放大 4 倍以便观察。</em></p>
+<h3 id="81-自然梯度具体优化了什么">8.1 自然梯度具体优化了什么</h3>
+<p>令 g 表示代理目标在旧参数处的梯度，d 表示准备施加的参数增量。TRPO 在起点附近用一阶模型估计收益变化，用二阶模型估计平均 KL。两者组成一个更容易求解的局部问题。</p>
+<div class="math block">
+\[\max_d\;g^\top d\qquad \mathrm{s.t.}\quad \tfrac12 d^\top Fd\leq\delta\]
+</div>
+<p>左边决定图中等收益线的位置，右边画出预算椭圆。F 是下面要用到的 Fisher 信息矩阵。这个局部模型用来提出候选参数，最终验收时仍要回到第四节的原始批次目标与约束。</p>
+<p>使用局部 KL 近似 (Δθ₁² + 100Δθ₂²) / 2，预计收益为 Δθ₁ + Δθ₂。沿两个方向分别走到同一条预算边界，结果如下：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">方法</th>
+<th style="text-align:center">参数一增量</th>
+<th style="text-align:center">参数二增量</th>
+<th style="text-align:center">预计提升</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">普通梯度配合步长缩放</td>
+<td style="text-align:center">0.01407</td>
+<td style="text-align:center">0.01407</td>
+<td style="text-align:center">0.02814</td>
+</tr>
+<tr>
+<td style="text-align:center">自然梯度配合步长缩放</td>
+<td style="text-align:center">0.14072</td>
+<td style="text-align:center">0.00141</td>
+<td style="text-align:center">0.14213</td>
+</tr>
+</tbody>
+</table>
+<p>在这个特定例子中，预算相同，预计提升相差约 5 倍。差距来自方向。<strong>回溯能缩短一步，自然梯度还能重新分配这一步在不同参数方向上的变化。</strong></p>
+<h3 id="82-adam和自然梯度调节不同参数的更新幅度的差异">8.2 Adam和自然梯度调节不同参数的更新幅度的差异</h3>
+<p>Adam 在参数空间优化，自然梯度关注策略分布。更准确地说，两者最终都会修改网络参数，区别在于它们依据什么信息决定更新。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">问题</th>
+<th style="text-align:center">Adam</th>
+<th style="text-align:center">自然梯度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">参考什么信息？</td>
+<td style="text-align:center">历史目标梯度的一阶矩和二阶矩</td>
+<td style="text-align:center">当前策略分布的局部 KL 曲率</td>
+</tr>
+<tr>
+<td style="text-align:center">怎样考虑参数间的关系？</td>
+<td style="text-align:center">通常逐参数缩放</td>
+<td style="text-align:center">完整曲率矩阵能刻画参数之间的耦合</td>
+</tr>
+<tr>
+<td style="text-align:center">能否直接估计某方向消耗的 KL？</td>
+<td style="text-align:center">仅凭这些统计量无法确定</td>
+<td style="text-align:center">可作局部二阶估计</td>
+</tr>
+</tbody>
+</table>
+<p>描述局部曲率的工具叫 <strong>Fisher 信息矩阵 F</strong>。在常规条件下，它等于新旧策略重合处，平均 KL 对新参数的二阶导数矩阵。想象站在碗底，起点的坡度为零，沿不同方向走出去，碗壁变陡的速度却可能不同。这正好解释了 KL 一阶梯度为零时，二阶信息为什么仍然有用。</p>
+<p>给定普通策略梯度 g，自然梯度方向 x 满足 Fx = g。刚才的例子中，F 的对角线为 1 和 100，方向就从 [1, 1] 变成了 [1, 0.01]。最后再按预算缩放。</p>
+<h2 id="9如何降低自然梯度更新的计算量">9.如何降低自然梯度更新的计算量</h2>
+<p>假设 Actor 有 100 万个参数，按 FP32 计算，一个方向向量约占 4 MB，完整 Fisher 矩阵却有一万亿个元素，约占 4 TB。还没开始求逆，存储就成了问题。办法藏在我们需要的结果里。只要求出满足 Fx ≈ g 的向量 x，就可以绕开显式求逆和整张矩阵的存储。</p>
+<h3 id="91-共轭梯度法负责寻找方向">9.1 共轭梯度法负责寻找方向</h3>
+<p>用一个小例子。矩阵第一行为 [4, 1]，第二行为 [1, 3]，目标向量 g 为 [1, 2]。共轭梯度法（CG）逐步修正猜测。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">迭代</th>
+<th style="text-align:center">当前猜测 x</th>
+<th style="text-align:center">矩阵作用后的 Fx</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">起点</td>
+<td style="text-align:center">[0, 0]</td>
+<td style="text-align:center">[0, 0]</td>
+</tr>
+<tr>
+<td style="text-align:center">第一次</td>
+<td style="text-align:center">[0.25, 0.5]</td>
+<td style="text-align:center">[1.5, 1.75]</td>
+</tr>
+<tr>
+<td style="text-align:center">第二次</td>
+<td style="text-align:center">[0.0909, 0.6364]</td>
+<td style="text-align:center">约 [1, 2]</td>
+</tr>
+</tbody>
+</table>
+<p>这个二维例子两次就解出来了。大型网络一般只做有限次迭代，拿到可用的近似方向。读 CG 代码时，最值得盯住的一行是：</p>
+<div class="code-block"><div class="code-toolbar"><span>python</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-python"><span class="n">Ap</span> <span class="o">=</span> <span class="n">matvec</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</code></pre></div>
+<p>CG 每次提供一个搜索向量 p，只要求拿到矩阵乘以它的结果。这样，矩阵可以由一个函数代替。</p>
+<h3 id="92-fisher-向量积负责回答每次查询">9.2 Fisher 向量积负责回答每次查询</h3>
+<p>FVP（Fisher-Vector Product）借助自动微分完成这个函数。先对平均 KL 求一次梯度，和输入向量做点积，得到一个标量，再对标量求导，结果就是 Fv。</p>
+<div class="code-block"><div class="code-toolbar"><span>python</span><button type="button" class="copy-code" aria-label="复制代码">复制</button></div><pre tabindex="0"><code class="language-python"><span class="c1"># 示意代码。旧分布冻结，当前 Actor 仍处在采样时的参数位置</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">matvec</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+    <span class="n">kl</span> <span class="o">=</span> <span class="n">mean_kl</span><span class="p">(</span><span class="n">old_dist</span><span class="p">,</span> <span class="n">actor</span><span class="p">(</span><span class="n">states</span><span class="p">))</span>
+    <span class="n">grad</span> <span class="o">=</span> <span class="n">flat_grad</span><span class="p">(</span><span class="n">kl</span><span class="p">,</span> <span class="n">actor</span><span class="p">,</span> <span class="n">create_graph</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">fv</span> <span class="o">=</span> <span class="n">flat_grad</span><span class="p">(</span><span class="n">grad</span> <span class="o">@</span> <span class="n">v</span><span class="o">.</span><span class="n">detach</span><span class="p">(),</span> <span class="n">actor</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fv</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span> <span class="o">+</span> <span class="n">damping</span> <span class="o">*</span> <span class="n">v</span>
+
+<span class="n">direction</span> <span class="o">=</span> <span class="n">conjugate_gradient</span><span class="p">(</span><span class="n">matvec</span><span class="p">,</span> <span class="n">policy_gradient</span><span class="p">)</span>
+</code></pre></div>
+<p>这里 flat_grad 表示求导后把各层梯度拼成一个向量。第一次求导保留计算图，即使梯度的数值恰好为零，仍可继续求出曲率。加入阻尼后，实际近似求解的是 (F + λI)x = g，可以缓解某些方向曲率接近零时的数值问题。</p>
+<div class="math block">
+\[(F+\lambda I)x=g,\qquad \mathrm{matvec}(v)=Fv+\lambda v\]
+</div>
+<p>左边是 CG 要近似求解的方程，右边是 FVP 加上阻尼后提供的运算。λ 对应代码里的 damping，I 是单位矩阵。整个过程中只需返回向量。</p>
+<p>至此，TB 级矩阵不需要落地了。代价是每次 CG 迭代都要调用 FVP，训练仍需多次自动微分。</p>
+<h2 id="10预测-kl和实际kl不一致">10.预测 KL和实际KL不一致</h2>
+<p>既然已经用 Fisher 考虑了分布变化，怎么还会超出预算？代理目标明明提升了，这次更新到底该不该留？先分清预测和验收。沿自然梯度方向 x，TRPO 用起点的曲率估计一个初始步长。</p>
+<blockquote>
+<p>建议步长 α = √[2δ / (xᵀFx)]，候选参数 = 旧参数 + αx</p>
+</blockquote>
+<p>同样的预算下，方向越敏感，建议步长就越小。这里用的是局部二阶近似。神经网络沿途的曲率可能改变，即使方向求得完全准确，走到候选点后直接计算的 KL 也可能高于或低于预测值。</p>
+<p>一般地，设回缩系数为 ρ，第 k 次回缩后尝试的参数为：</p>
+<div class="math block">
+\[\theta_k=\theta_{\rm old}+\rho^k\alpha x,\qquad k=0,1,2,\ldots\]
+</div>
+<p>这里 k = 0 表示尚未缩步。若估算步长时使用带阻尼的矩阵，就把曲率项换成 xᵀ(F + λI)x。验收仍使用候选分布直接计算出的平均 KL。设平均 KL 上限为 0.01，每次失败后保留方向，把参数增量缩到上次的 80%。下表是示意数据。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">尝试</th>
+<th style="text-align:center">完整步长的比例</th>
+<th style="text-align:center">实测平均 KL</th>
+<th style="text-align:center">代理目标提升</th>
+<th style="text-align:center">决策</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">第一次</td>
+<td style="text-align:center">100%</td>
+<td style="text-align:center">0.0180</td>
+<td style="text-align:center">+0.350</td>
+<td style="text-align:center">超限，缩步</td>
+</tr>
+<tr>
+<td style="text-align:center">第二次</td>
+<td style="text-align:center">80%</td>
+<td style="text-align:center">0.0105</td>
+<td style="text-align:center">+0.310</td>
+<td style="text-align:center">仍超限</td>
+</tr>
+<tr>
+<td style="text-align:center">第三次</td>
+<td style="text-align:center">64%</td>
+<td style="text-align:center">0.0062</td>
+<td style="text-align:center">+0.265</td>
+<td style="text-align:center">接受</td>
+</tr>
+</tbody>
+</table>
+<p><img src="../assets/img/posts/llm-post-training-rl/trpo/%E5%9B%9E%E6%BA%AF.svg" alt="三次试探的实测 KL 与预算上限对照" /></p>
+<p><em>图 5　第三次用的是原始参数增量的 64%。步长打八折，KL 并不会简单地跟着打八折。</em></p>
+<p>这就是<strong>回溯线搜索</strong>。第一次没有直接接受，也没有丢掉辛苦算出的方向。实现时有三个要点。</p>
+<ul>
+<li>每次从同一份旧参数出发，分别加上完整增量的 100%、80%、64%，避免在失败的参数上继续累加。</li>
+<li>固定旧数据和自然梯度方向。每次只需重新前向计算候选分布、平均 KL 和代理目标，不用重新采样或再跑 CG。</li>
+<li>同时检查 KL 和目标改善。即使 KL 只有 0.005，若目标下降 0.12，也应拒绝。规定次数内都失败，就恢复旧参数。</li>
+</ul>
+<p>有些实现还要求实际目标改善达到预计改善的一定比例。这里说的“实测”只针对旧批次上的分布与代理目标，机器人在真实环境里能否走得更远，仍要靠后续评估。</p>
+<h2 id="11总结trpo-到底在改变什么">11.总结：TRPO 到底在改变什么</h2>
+<p>再看 A、B、C，如果只问当前状态下谁的期望旧优势最大，我选 C。如果给定平均 KL 上限 0.01，且只考虑这个状态和这三个候选，我选 A。如果问哪一个一定能让机器人在整个环境里的回报最高，仅凭这张表还无法判断。</p>
+<p>从 REINFORCE 走到这里，每一步都解决了上一阶段留下的一个具体问题。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">算法</th>
+<th style="text-align:center">解决的问题</th>
+<th style="text-align:center">方案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">REINFORCE</td>
+<td style="text-align:center">只有采样回报，怎么训练策略？</td>
+<td style="text-align:center">用回报加权动作的对数概率梯度</td>
+</tr>
+<tr>
+<td style="text-align:center">Actor-Critic</td>
+<td style="text-align:center">如何判断动作比通常表现好多少？</td>
+<td style="text-align:center">价值估计、TD 误差与优势</td>
+</tr>
+<tr>
+<td style="text-align:center">TRPO</td>
+<td style="text-align:center">学习信号已经有了，如何控制一次更新？</td>
+<td style="text-align:center">代理目标、KL 预算、自然梯度与回溯验收</td>
+</tr>
+</tbody>
+</table>
+<p>实际串起来，旧 Actor 先与环境交互，Critic 帮助估计优势。固定这批数据，计算代理目标的梯度，用 CG 和 FVP 找方向，再估计步长、回溯验收。确定 Actor 参数后，可以用回报目标拟合独立的 Critic，再开始新一轮采样。</p>
+<p><strong>优势说明哪些动作值得鼓励。信赖域限制我们愿意在多大范围内相信这批经验。</strong> 平均 KL、有限样本和近似求解都意味着，实际 TRPO 无法承诺每一轮真实回报都提高。</p>
+<p>为了让一次更新更可控，TRPO 付出了多次自动微分和前向试探的代价。如果想保留 Adam，同时让好动作的概率已经提高不少之后，继续提高它不再带来额外的优化激励，该怎样设计目标函数？这正是从 TRPO 走向 PPO-Clip 的过程。</p>
+</div>
+    </article>
+  </main>
+    <aside class="reading-sidebar toc-sidebar" aria-label="文章目录">
+      <details id="outline" class="sidebar-panel" open hidden><summary>文章目录</summary><nav aria-label="文章目录"></nav></details>
+    </aside>
+  </div>
+</body>
+</html>
